@@ -40,3 +40,12 @@
 - [ ] Creare il bot Telegram (token e chat id)
 - [ ] Autorizzare rclone su Google Drive (OAuth)
 - [ ] Acquistare l'SSD e migrare il sistema
+
+## Refoss EM06P (acquistato il 2026-12-18, non ancora installato)
+Serve ad acquisire i carichi mancanti (boiler, induzione, prese...). In attesa dall'utente: IP fisso, mappa canali → circuiti, se lo Shelly EM resta, se l'autenticazione locale è attiva.
+- Già noto (integrazione HA `refoss/refoss_rpc`): JSON-RPC 2.0 su HTTP; canali `em:1..6` con `power` (W), `voltage`, `current`, `pf`, `total_energy` / `total_ret_energy` (kWh, non si azzerano), contatori giorno/settimana/mese (si azzerano); auth facoltativa con utente `admin` + password (Digest, forse SHA-256).
+- Da verificare sul dispositivo: endpoint, nomi dei metodi RPC, forma della risposta, segno della potenza.
+- [ ] Interrogare il dispositivo in sola lettura (info + stato canali)
+- [ ] Driver `refoss-em06p` configurabile da devices.yaml (+ test con risposte reali)
+- [ ] Canali in Consumi, "Altro" ricalcolato; canali che misurano linee già coperte esclusi dalla somma
+

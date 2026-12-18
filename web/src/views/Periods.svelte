@@ -56,13 +56,13 @@
 </div>
 
 <div class="tiles" class:loading>
-  <StatTile label="Prodotto" color="--c-pv" value={fmtEnergy(cur?.totals.production)} sub={vsPrev('production', 'kWh')} />
-  <StatTile label="Consumato" color="--c-house" value={fmtEnergy(cur?.totals.consumption)} sub={vsPrev('consumption', 'kWh')} />
-  <StatTile label="Immesso" color="--c-grid" value={fmtEnergy(cur?.totals.exported)} sub={vsPrev('exported', 'kWh')} />
-  <StatTile label="Prelevato" color="--c-grid" value={fmtEnergy(cur?.totals.imported)} sub={vsPrev('imported', 'kWh')} />
-  <StatTile label="Autoconsumo" value={fmtPct(cur?.totals.selfConsumptionPct)} sub={vsPrev('selfConsumptionPct', '%')} />
-  <StatTile label="Autosufficienza" value={fmtPct(cur?.totals.selfSufficiencyPct)} sub={vsPrev('selfSufficiencyPct', '%')} />
-  <StatTile label="Cicli batteria" color="--c-battery" value={fmtNum(cur?.totals.cycles, 1)} sub="energia scaricata / capacità" />
+  <StatTile label="Prodotto" color="--c-pv" icon="solarPanel" value={fmtEnergy(cur?.totals.production)} sub={vsPrev('production', 'kWh')} />
+  <StatTile label="Consumato" color="--c-house" icon="house" value={fmtEnergy(cur?.totals.consumption)} sub={vsPrev('consumption', 'kWh')} />
+  <StatTile label="Immesso" color="--c-grid" icon="arrowUp" value={fmtEnergy(cur?.totals.exported)} sub={vsPrev('exported', 'kWh')} />
+  <StatTile label="Prelevato" color="--c-grid" icon="arrowDown" value={fmtEnergy(cur?.totals.imported)} sub={vsPrev('imported', 'kWh')} />
+  <StatTile label="Autoconsumo" icon="loop" value={fmtPct(cur?.totals.selfConsumptionPct)} sub={vsPrev('selfConsumptionPct', '%')} />
+  <StatTile label="Autosufficienza" icon="leaf" value={fmtPct(cur?.totals.selfSufficiencyPct)} sub={vsPrev('selfSufficiencyPct', '%')} />
+  <StatTile label="Cicli batteria" color="--c-battery" icon="battery" value={fmtNum(cur?.totals.cycles, 1)} sub="energia scaricata / capacità" />
 </div>
 
 <div class="grid two charts">

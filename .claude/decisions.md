@@ -78,6 +78,10 @@ Formato: decisione, poi motivazione.
 - **Notifica Telegram di prova**: pulsante nel menu Sistema (`POST /api/telegram/test`, solo da IP privato, al massimo una al minuto) e comando `node dist/index.js telegram-test`, che non richiede il DB. Un solo tentativo, con la descrizione dell'errore di Telegram; il token viene mascherato nei messaggi.
   Perché: `send()` ripete e in caso di errore scrive solo nel log, quindi non serviva a verificare la configurazione.
 
+- **Vista Ora a tre colonne** (≥1200 px): flussi | energia | Ambiente (camera + dati della stazione, senza citare la fonte). 900–1200 px: Ambiente sotto l'energia; mobile: una colonna.
+- **Icone SVG proprie** (`components/Icon.svelte`, nessuna dipendenza) su badge tinti con il colore dell'entità; ambiente con icone neutre. Icone e colori dei carichi derivati dal codice della metrica (`lib/loads.ts`), coerenti con la vista Consumi.
+- **Stile**: ombre morbide a due livelli, angoli da 16 px, sfondo con sfumature tenui nei colori FV/casa, header semitrasparente con blur, navigazione a pillola. Superfici dei grafici invariate (#ffffff / #191919), perché la palette è validata su quelle.
+
 ## Decisioni di specifica (continua)
 
 - **Confronto tra le stringhe (le due stringhe sono identiche): |P1−P2|/max(P1,P2), calcolato solo sopra 500 W.** Anomalia se supera il 10 % per 15 minuti.

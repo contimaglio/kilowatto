@@ -4,7 +4,10 @@
    * Il verso delle particelle indica la direzione, la velocità cresce con la potenza.
    * Con prefers-reduced-motion le particelle restano ferme (il verso è dato dalle frecce).
    */
+  import Icon, { type IconName } from './Icon.svelte';
   import { fmtPower, fmtPct } from '../lib/format';
+
+  const NODE_ICON: Record<string, IconName> = { pv: 'solarPanel', grid: 'bolt', house: 'house', battery: 'battery' };
 
   interface Props {
     pv: number | null;
@@ -85,12 +88,16 @@
     {@const anchor = side ? 'start' : 'middle'}
     {@const y0 = side ? n.y - 10 : n.y + 46}
     <g>
-      <circle cx={n.x} cy={n.y} r="30" fill="var(--surface)" stroke={`var(${n.color})`} stroke-width="2" />
-      {#if l.id === 'battery' && soc !== null}
-        <text x={n.x} y={n.y + 5} text-anchor="middle" class="big">{fmtPct(soc)}</text>
-      {:else}
-        <text x={n.x} y={n.y + 5} text-anchor="middle" class="icon">{l.id === 'pv' ? '☀' : l.id === 'grid' ? '⚡' : l.id === 'house' ? '⌂' : '▮'}</text>
-      {/if}
+      <circle cx={n.x} cy={n.y} r="36" class="halo" style:fill={`var(${n.color})`} />
+      <circle cx={n.x} cy={n.y} r="28" class="node" style:stroke={`var(${n.color})`} />
+      <g style:color={`var(${n.color})`}>
+        {#if l.id === 'battery' && soc !== null}
+          <Icon name="battery" size={18} x={n.x - 9} y={n.y - 19} />
+          <text x={n.x} y={n.y + 13} text-anchor="middle" class="big">{fmtPct(soc)}</text>
+        {:else}
+          <Icon name={NODE_ICON[l.id]} size={24} x={n.x - 12} y={n.y - 12} />
+        {/if}
+      </g>
       <text x={lx} y={y0} text-anchor={anchor} class="name">{n.label}</text>
       <text x={lx} y={y0 + 17} text-anchor={anchor} class="val">
         {v === null ? '—' : fmtPower(l.id === 'grid' || l.id === 'battery' ? Math.abs(v) : v)}
@@ -145,9 +152,12 @@
     fill: var(--ink-2);
     font-size: 11px;
   }
-  .icon {
-    fill: var(--ink-2);
-    font-size: 18px;
+  .node {
+    fill: var(--surface);
+    stroke-width: 2;
+  }
+  .halo {
+    opacity: 0.12;
   }
   .big {
     fill: var(--ink);

@@ -70,14 +70,14 @@
 </div>
 
 <div class="tiles" class:loading>
-  <StatTile label="Prodotto" color="--c-pv" value={fmtEnergy(kpi?.totals.production)} />
-  <StatTile label="Consumato" color="--c-house" value={fmtEnergy(kpi?.totals.consumption)} />
-  <StatTile label="Immesso" color="--c-grid" value={fmtEnergy(kpi?.totals.exported)} />
-  <StatTile label="Prelevato" color="--c-grid" value={fmtEnergy(kpi?.totals.imported)} />
-  <StatTile label="Caricato in batteria" color="--c-battery" value={fmtEnergy(kpi?.totals.charged)} />
-  <StatTile label="Scaricato dalla batteria" color="--c-battery" value={fmtEnergy(kpi?.totals.discharged)} />
-  <StatTile label="Autoconsumo" value={fmtPct(kpi?.totals.selfConsumptionPct)} sub="produzione usata in casa" />
-  <StatTile label="Autosufficienza" value={fmtPct(kpi?.totals.selfSufficiencyPct)} sub="consumo coperto senza rete" />
+  <StatTile label="Prodotto" color="--c-pv" icon="solarPanel" value={fmtEnergy(kpi?.totals.production)} />
+  <StatTile label="Consumato" color="--c-house" icon="house" value={fmtEnergy(kpi?.totals.consumption)} />
+  <StatTile label="Immesso" color="--c-grid" icon="arrowUp" value={fmtEnergy(kpi?.totals.exported)} />
+  <StatTile label="Prelevato" color="--c-grid" icon="arrowDown" value={fmtEnergy(kpi?.totals.imported)} />
+  <StatTile label="Caricato in batteria" color="--c-battery" icon="batteryIn" value={fmtEnergy(kpi?.totals.charged)} />
+  <StatTile label="Scaricato dalla batteria" color="--c-battery" icon="batteryOut" value={fmtEnergy(kpi?.totals.discharged)} />
+  <StatTile label="Autoconsumo" icon="loop" value={fmtPct(kpi?.totals.selfConsumptionPct)} sub="produzione usata in casa" />
+  <StatTile label="Autosufficienza" icon="leaf" value={fmtPct(kpi?.totals.selfSufficiencyPct)} sub="consumo coperto senza rete" />
 </div>
 
 <div class="grid two charts">

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import SystemStatus from './components/SystemStatus.svelte';
   import ThemeSwitch from './components/ThemeSwitch.svelte';
+  import Icon from './components/Icon.svelte';
   import Now from './views/Now.svelte';
   import Today from './views/Today.svelte';
   import Periods from './views/Periods.svelte';
@@ -37,17 +38,21 @@
 
 <header>
   <div class="bar">
-    <a class="brand" href="#/ora"><span class="bolt">⚡</span>kilowatto</a>
+    <a class="brand" href="#/ora">
+      <span class="logo"><Icon name="bolt" size={18} strokeWidth={2.2} /></span>kilowatto
+    </a>
     <div class="actions">
       <ThemeSwitch />
       <SystemStatus />
     </div>
   </div>
-  <nav aria-label="Sezioni">
-    {#each ROUTES as r (r.id)}
-      <a href={`#/${r.id}`} aria-current={route.id === r.id ? 'page' : undefined}>{r.label}</a>
-    {/each}
-  </nav>
+  <div class="nav-wrap">
+    <nav aria-label="Sezioni">
+      {#each ROUTES as r (r.id)}
+        <a href={`#/${r.id}`} aria-current={route.id === r.id ? 'page' : undefined}>{r.label}</a>
+      {/each}
+    </nav>
+  </div>
 </header>
 
 <main>
@@ -67,8 +72,10 @@
     position: sticky;
     top: 0;
     z-index: 30;
-    background: var(--page);
-    box-shadow: 0 1px 0 var(--ring);
+    background: color-mix(in srgb, var(--page) 78%, transparent);
+    backdrop-filter: saturate(180%) blur(14px);
+    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    border-bottom: 1px solid var(--ring);
   }
   .bar {
     display: flex;
@@ -77,7 +84,7 @@
     gap: 12px;
     max-width: 1280px;
     margin: 0 auto;
-    padding: 10px 16px 4px;
+    padding: 12px 16px 6px;
   }
   .actions {
     display: flex;
@@ -87,43 +94,59 @@
   .brand {
     font-weight: 700;
     font-size: 1.15rem;
+    letter-spacing: -0.02em;
     color: var(--ink);
     text-decoration: none;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
   }
-  .bolt {
-    color: var(--c-pv);
+  .logo {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--c-pv), var(--c-grid));
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--c-grid) 60%, transparent);
   }
-  nav {
-    display: flex;
-    gap: 4px;
+  .nav-wrap {
     max-width: 1280px;
     margin: 0 auto;
-    padding: 4px 12px 8px;
+    padding: 4px 16px 10px;
+  }
+  nav {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--wash);
+    max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
   }
   nav a {
     flex: none;
-    padding: 6px 12px;
-    border-radius: 8px;
+    padding: 6px 14px;
+    border-radius: 9px;
     color: var(--ink-2);
     text-decoration: none;
+    font-weight: 500;
+    transition: background-color 0.15s, color 0.15s;
   }
   nav a:hover {
-    background: var(--wash);
+    color: var(--ink);
   }
   nav a[aria-current='page'] {
     color: var(--ink);
     background: var(--surface);
-    box-shadow: 0 0 0 1px var(--ring);
+    box-shadow: 0 0 0 1px var(--ring), 0 1px 3px rgba(15, 23, 42, 0.08);
     font-weight: 600;
   }
   main {
     max-width: 1280px;
     margin: 0 auto;
-    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+    padding: 18px 16px calc(28px + env(safe-area-inset-bottom));
   }
 </style>

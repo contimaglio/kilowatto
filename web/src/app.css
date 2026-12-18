@@ -2,14 +2,17 @@
    Colori di serie per entità: casa, FV, batteria, rete, carichi. */
 :root {
   color-scheme: light;
-  --page: #f9f9f9;
+  --page: #f3f4f6;
   --surface: #ffffff;
   --ink: #191919;
   --ink-2: #666666;
   --grid: #e7e7e7;
   --axis: #c2c2c2;
-  --ring: rgba(11, 11, 11, 0.1);
-  --wash: rgba(11, 11, 11, 0.05);
+  --ring: rgba(15, 23, 42, 0.08);
+  --wash: rgba(15, 23, 42, 0.045);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px -10px rgba(15, 23, 42, 0.12);
+  --glow-a: rgba(242, 166, 0, 0.1);
+  --glow-b: rgba(37, 125, 224, 0.09);
 
   --c-house: #257de0;
   --c-grid: #f47230;
@@ -25,7 +28,7 @@
   --serious: #f18a59;
   --critical: #dc3c3d;
 
-  --radius: 12px;
+  --radius: 16px;
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
@@ -38,8 +41,11 @@
   --ink-2: #9c9c9c;
   --grid: #303030;
   --axis: #474747;
-  --ring: rgba(255, 255, 255, 0.1);
-  --wash: rgba(255, 255, 255, 0.06);
+  --ring: rgba(255, 255, 255, 0.08);
+  --wash: rgba(255, 255, 255, 0.055);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 28px -12px rgba(0, 0, 0, 0.7);
+  --glow-a: rgba(210, 142, 5, 0.1);
+  --glow-b: rgba(51, 140, 237, 0.1);
 
   --c-house: #338ced;
   --c-grid: #e76624;
@@ -60,8 +66,11 @@
     --ink-2: #9c9c9c;
     --grid: #303030;
     --axis: #474747;
-    --ring: rgba(255, 255, 255, 0.1);
-    --wash: rgba(255, 255, 255, 0.06);
+    --ring: rgba(255, 255, 255, 0.08);
+    --wash: rgba(255, 255, 255, 0.055);
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 28px -12px rgba(0, 0, 0, 0.7);
+    --glow-a: rgba(210, 142, 5, 0.1);
+    --glow-b: rgba(51, 140, 237, 0.1);
 
     --c-house: #338ced;
     --c-grid: #e76624;
@@ -83,7 +92,11 @@
 html,
 body {
   margin: 0;
-  background: var(--page);
+  background:
+    radial-gradient(1100px 520px at 8% -12%, var(--glow-a), transparent 62%),
+    radial-gradient(1000px 520px at 100% -12%, var(--glow-b), transparent 62%),
+    var(--page);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font);
   font-size: 15px;
@@ -106,14 +119,15 @@ h3 {
 }
 
 h2 {
-  font-size: 1rem;
+  font-size: 0.98rem;
+  letter-spacing: -0.005em;
 }
 
 .card {
   background: var(--surface);
   border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--ring);
-  padding: 16px;
+  box-shadow: 0 0 0 1px var(--ring), var(--shadow);
+  padding: 18px;
   min-width: 0;
 }
 
@@ -159,18 +173,21 @@ h2 {
 .btn {
   background: var(--surface);
   border: 0;
-  box-shadow: 0 0 0 1px var(--ring);
-  border-radius: 8px;
-  padding: 6px 12px;
+  box-shadow: 0 0 0 1px var(--ring), 0 1px 2px rgba(15, 23, 42, 0.04);
+  border-radius: 10px;
+  padding: 7px 14px;
   cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
 
 .btn:hover {
-  background: var(--wash);
+  background: color-mix(in srgb, var(--surface) 92%, var(--ink));
 }
 
 .btn[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: none;
   font-weight: 600;
 }
 

@@ -168,28 +168,29 @@ gdrive:kilowatto/config/kilowatto-config-AAAA-MM-GG.tar.gz
 ```
 
 ### 5.1 Autorizzare rclone (una volta sola)
-Il Pi non ha un browser, quindi l'autorizzazione si fa in due passi.
+Il Pi non ha un browser, quindi l'accesso a Google si fa dal PC. La configurazione però parte sul Pi, perché è lui a indicare il comando esatto da lanciare sul PC (scope compreso).
 
-1. **Sul PC**, con [rclone](https://rclone.org/downloads/) installato:
-   ```sh
-   rclone authorize "drive"
-   ```
-   Accedi con il tuo account Google e copia il token JSON che compare nel terminale.
-2. **Sul Pi**:
+1. **Sul Pi** avvia la configurazione:
    ```sh
    cd ~/kilowatto
    sudo chown 1000:1000 rclone            # l'app gira come utente 1000
    docker compose run --rm --no-deps --entrypoint rclone app config
    ```
-   - `n` (new remote), nome **`gdrive`**, storage `drive`;
-   - client id e secret vuoti;
-   - scope `drive.file`: rclone vede solo i file che crea lui, cioè il minimo necessario;
-   - alla domanda *Use auto config?* rispondi `n` e incolla il token copiato al passo 1.
-3. Prova un backup manuale:
+   Rispondi così:
+   - `n` (new remote), nome **`gdrive`**: deve coincidere con `BACKUP_REMOTE` in `.env`;
+   - storage `drive`;
+   - `client_id` e `client_secret` vuoti;
+   - scope **`drive.file`**: rclone vede solo i file che crea lui;
+   - `service_account_file` vuoto, *Edit advanced config?* `n`;
+   - *Use web browser to automatically authenticate?* **`n`**: rclone stampa un comando del tipo `rclone authorize "drive" "eyJzY29wZSI6..."`.
+2. **Sul PC**, con [rclone](https://rclone.org/downloads/) installato, lancia **esattamente** quel comando. Si apre il browser: accedi con l'account Google su cui vuoi i backup. Il terminale stampa un token JSON.
+3. **Sul Pi** incolla il token alla domanda `config_token>`, poi *Shared Drive?* `n`, *Keep this remote?* `y` e `q` per uscire.
+   Controlla che il file esista: `ls -l rclone/rclone.conf`.
+4. Prova un backup manuale:
    ```sh
    docker compose exec app node dist/index.js backup
    ```
-4. In `.env` imposta `BACKUP_ENABLED=true`, poi `docker compose up -d`.
+5. In `.env` imposta `BACKUP_ENABLED=true`, poi `docker compose up -d`.
 
 L'esito dell'ultimo backup è visibile nel menu **Sistema**. Se un backup fallisce arriva un alert.
 
