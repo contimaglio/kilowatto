@@ -168,6 +168,7 @@
             spanGaps: false,
             points: { show: false },
             ...(s.step ? { paths: uPlot.paths.stepped!({ align: 1 }) } : {}),
+            ...(s.dots ? { paths: () => null, points: { show: true, size: 6, width: 0, fill: color, stroke: color } } : {}),
             ...(stacked ? { fill: withAlpha(color, 0.35) } : s.fill ? { fill: withAlpha(color, 0.12) } : {}),
             value: (_u: uPlot, _v: number | null, _si: number, idx: number | null) => fmtValue(idx === null ? null : series[i]!.values[idx], unit),
           } satisfies uPlot.Series;

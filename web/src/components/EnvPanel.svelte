@@ -3,7 +3,8 @@
    * Riquadro "Ambiente" della vista Ora: camera (Shelly H&T) e stazione meteo (Regione Toscana).
    * I valori più vecchi di 3 ore vengono mostrati come mancanti.
    */
-  import Icon from './Icon.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
+  import { openDrill } from '../lib/drill.svelte';
   import { app, findKey, lv } from '../lib/live.svelte';
   import { ago, fmtNum, fmtTime, fmtValue } from '../lib/format';
 
@@ -30,6 +31,11 @@
     rain: findKey('toscana-cfr', 'rain'),
   });
 
+  /** Colori come nella vista Clima: camera = casa, esterno = arancio. */
+  function show(key: string | undefined, title: string, icon: IconName, color: string): void {
+    if (key) openDrill({ title, icon, metrics: [{ key, color }] });
+  }
+
   const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   const compass = (deg: number) => POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8]!;
 
@@ -48,14 +54,14 @@
         <span class="muted small when">{ago(time(k.inT))}</span>
       </div>
       <div class="pair">
-        <div class="reading">
+        <button type="button" class="reading" onclick={() => show(k.inT, `Temperatura · ${htDevice.name}`, 'thermometer', '--c-house')}>
           <Icon name="thermometer" size={20} />
           <span class="value">{fmtValue(val(k.inT), '°C')}</span>
-        </div>
-        <div class="reading">
+        </button>
+        <button type="button" class="reading" onclick={() => show(k.inH, `Umidità · ${htDevice.name}`, 'droplet', '--c-house')}>
           <Icon name="droplet" size={20} />
           <span class="value">{fmtValue(val(k.inH), '%')}</span>
-        </div>
+        </button>
       </div>
     </div>
   {/if}
@@ -68,30 +74,30 @@
         <span class="muted small when">{stationTime ? `alle ${fmtTime(stationTime)}` : '—'}</span>
       </div>
       <div class="pair">
-        <div class="reading">
+        <button type="button" class="reading" onclick={() => show(k.outT, 'Temperatura esterna', 'thermometer', '--c-grid')}>
           <Icon name="thermometer" size={20} />
           <span class="value">{fmtValue(val(k.outT), '°C')}</span>
-        </div>
-        <div class="reading">
+        </button>
+        <button type="button" class="reading" onclick={() => show(k.outH, 'Umidità esterna', 'droplet', '--c-grid')}>
           <Icon name="droplet" size={20} />
           <span class="value">{fmtValue(val(k.outH), '%')}</span>
-        </div>
+        </button>
       </div>
 
       <ul class="rows">
-        <li>
+        <li><button type="button" onclick={() => show(k.rad, 'Radiazione solare', 'sun', '--c-pv')}>
           <Icon name="sun" />
           <span class="name">Radiazione solare</span>
           <span class="v">{fmtValue(val(k.rad), 'W/m²')}</span>
-        </li>
-        <li>
+        </button></li>
+        <li><button type="button" onclick={() => show(k.wind, 'Vento', 'wind', '--c-battery')}>
           <Icon name="wind" />
           <span class="name">Vento</span>
           <span class="v">
             {#if wind === null}—{:else}{fmtNum(wind)} m/s <span class="muted">· {fmtNum(wind * 3.6, 0)} km/h</span>{/if}
           </span>
-        </li>
-        <li>
+        </button></li>
+        <li><button type="button" onclick={() => show(k.dir, 'Direzione del vento', 'compass', '--c-battery')}>
           <Icon name="compass" />
           <span class="name">Direzione</span>
           <span class="v">
@@ -107,17 +113,17 @@
               </span>
             {/if}
           </span>
-        </li>
-        <li>
+        </button></li>
+        <li><button type="button" onclick={() => show(k.rain, 'Pioggia', 'rain', '--c-house')}>
           <Icon name="rain" />
           <span class="name">Pioggia 15 min</span>
           <span class="v">{fmtValue(val(k.rain), 'mm')}</span>
-        </li>
-        <li>
+        </button></li>
+        <li><button type="button" onclick={() => show(k.rain, 'Pioggia', 'gauge', '--c-house')}>
           <Icon name="gauge" />
           <span class="name">Pioggia oggi</span>
           <span class="v">{rainToday === null ? '—' : `${fmtNum(rainToday)} mm`}</span>
-        </li>
+        </button></li>
       </ul>
     </div>
   {/if}
@@ -157,7 +163,18 @@
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
+  button {
+    font: inherit;
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--c-house);
+    outline-offset: 2px;
+  }
   .reading {
+    transition: background 0.15s ease;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -182,7 +199,16 @@
     display: grid;
     gap: 2px;
   }
-  .rows li {
+  .reading:hover {
+    background: color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+  .rows li + li {
+    border-top: 1px solid var(--grid);
+  }
+  .rows button {
+    width: 100%;
+    background: none;
+    border-radius: 8px;
     display: grid;
     grid-template-columns: 20px 1fr auto;
     align-items: center;
@@ -190,9 +216,10 @@
     padding: 7px 4px;
     color: var(--ink-2);
     font-size: 0.9rem;
+    transition: background 0.15s ease;
   }
-  .rows li + li {
-    border-top: 1px solid var(--grid);
+  .rows button:hover {
+    background: var(--wash);
   }
   .v {
     color: var(--ink);

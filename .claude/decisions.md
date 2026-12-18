@@ -81,6 +81,8 @@ Formato: decisione, poi motivazione.
 - **Vista Ora a tre colonne** (≥1200 px): flussi | energia | Ambiente (camera + dati della stazione, senza citare la fonte). 900–1200 px: Ambiente sotto l'energia; mobile: una colonna.
 - **Icone SVG proprie** (`components/Icon.svelte`, nessuna dipendenza) su badge tinti con il colore dell'entità; ambiente con icone neutre. Icone e colori dei carichi derivati dal codice della metrica (`lib/loads.ts`), coerenti con la vista Consumi.
 - **Stile**: ombre morbide a due livelli, angoli da 16 px, sfondo con sfumature tenui nei colori FV/casa, header semitrasparente con blur, navigazione a pillola. Superfici dei grafici invariate (#ffffff / #191919), perché la palette è validata su quelle.
+- **Dettaglio al tocco**: un solo `<dialog>` globale (`MetricDialog`) aperto da uno store, non una route: si chiude con Esc o toccando fuori e non perde lo stato della pagina. Un grafico per unità (batteria = SOC + potenza su due grafici), step automatico del server, aggiornamento ogni 60 s negli intervalli brevi.
+- **Niente doppioni nella vista Ora**: FV, casa, rete e batteria stanno solo nel diagramma dei flussi (nodi cliccabili); le card restano per i carichi e per i totali del giorno.
 
 ## Decisioni di specifica (continua)
 

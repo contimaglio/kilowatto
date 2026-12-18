@@ -9,12 +9,16 @@
     color?: string;
     icon?: IconName;
     status?: { level: 'good' | 'warning' | 'serious' | 'critical'; text: string } | null;
+    /** Tocco sulla card (es. apre il grafico della metrica). */
+    onclick?: () => void;
+    /** In alternativa a onclick: la card è un link. */
+    href?: string;
   }
-  let { label, value, sub = '', color, icon, status = null }: Props = $props();
+  let { label, value, sub = '', color, icon, status = null, onclick, href }: Props = $props();
   const ICON = { good: '✓', warning: '!', serious: '!', critical: '✕' } as const;
 </script>
 
-<div class="card tile" style:--tone={color ? `var(${color})` : 'var(--ink-2)'}>
+{#snippet content()}
   <div class="head">
     <div class="label">{label}</div>
     {#if icon}
@@ -30,7 +34,15 @@
       <span class="badge" style:background={`var(--${status.level})`}>{ICON[status.level]}</span>{status.text}
     </div>
   {/if}
-</div>
+{/snippet}
+
+{#if href}
+  <a class="card tile action" style:--tone={color ? `var(${color})` : 'var(--ink-2)'} {href}>{@render content()}</a>
+{:else if onclick}
+  <button type="button" class="card tile action" style:--tone={color ? `var(${color})` : 'var(--ink-2)'} {onclick}>{@render content()}</button>
+{:else}
+  <div class="card tile" style:--tone={color ? `var(${color})` : 'var(--ink-2)'}>{@render content()}</div>
+{/if}
 
 <style>
   .tile {
@@ -38,6 +50,31 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+  .action {
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    text-decoration: none;
+    border: 0;
+    width: 100%;
+    cursor: pointer;
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .action:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--tone) 45%, var(--ring)),
+      var(--shadow);
+  }
+  .action:active {
+    transform: translateY(0);
+  }
+  .action:focus-visible {
+    outline: 2px solid var(--tone);
+    outline-offset: 2px;
   }
   .head {
     display: flex;

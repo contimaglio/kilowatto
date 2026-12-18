@@ -2,24 +2,12 @@
   /** Storico libero: scelta delle metriche e dell'intervallo, un grafico per unità di misura. */
   import Chart from '../components/Chart.svelte';
   import { api, type MetricMeta, type Series } from '../lib/api';
-  import { align } from '../lib/chart';
+  import { SERIES_COLORS, align, entityColors } from '../lib/chart';
   import { app } from '../lib/live.svelte';
   import { fmtDateTime } from '../lib/format';
 
-  const COLORS = ['--c-house', '--c-grid', '--c-battery', '--c-pv', '--c-load-1', '--c-load-2', '--c-load-3'];
-  /** Il colore segue l'entità (FV, casa, batteria, rete), non la posizione nella lista. */
-  const ENTITY: Array<[RegExp, string]> = [
-    [/\.(pv_power|ac_power|daily_yield|total_yield)$/, '--c-pv'],
-    [/\.(house_power|other_power)$/, '--c-house'],
-    [/\.(battery_\w+|soc)$/, '--c-battery'],
-    [/\.(grid_power|grid_export_total|grid_import_total)$/, '--c-grid'],
-  ];
-  function colorsFor(keys: string[]): string[] {
-    const fixed = keys.map((k) => ENTITY.find(([re]) => re.test(k))?.[1]);
-    const free = COLORS.filter((c) => !fixed.includes(c));
-    let n = 0;
-    return fixed.map((c) => c ?? free[n++ % free.length]!);
-  }
+  const COLORS = SERIES_COLORS;
+  const colorsFor = entityColors;
   const PRESETS = [
     { id: '6h', label: '6 ore', ms: 6 * 3600_000 },
     { id: '24h', label: '24 ore', ms: 86_400_000 },

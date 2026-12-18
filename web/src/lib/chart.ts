@@ -10,12 +10,30 @@ export interface LineSeries {
   fill?: boolean;
   /** Linea a gradini (serie sparse, es. H&T). */
   step?: boolean;
+  /** Solo punti, senza linea (grandezze circolari come la direzione del vento). */
+  dots?: boolean;
 }
 
 export interface BarSeries {
   label: string;
   color: string;
   values: (number | null)[];
+}
+
+/** Slot categoriali in ordine fisso. */
+export const SERIES_COLORS = ['--c-house', '--c-grid', '--c-battery', '--c-pv', '--c-load-1', '--c-load-2', '--c-load-3'];
+/** Il colore segue l'entità (FV, casa, batteria, rete), non la posizione nella lista. */
+const ENTITY: Array<[RegExp, string]> = [
+  [/\.(pv_power|ac_power|daily_yield|total_yield)$/, '--c-pv'],
+  [/\.(house_power|other_power)$/, '--c-house'],
+  [/\.(battery_\w+|soc)$/, '--c-battery'],
+  [/\.(grid_power|grid_export_total|grid_import_total)$/, '--c-grid'],
+];
+export function entityColors(keys: string[]): string[] {
+  const fixed = keys.map((k) => ENTITY.find(([re]) => re.test(k))?.[1]);
+  const free = SERIES_COLORS.filter((c) => !fixed.includes(c));
+  let n = 0;
+  return fixed.map((c) => c ?? free[n++ % free.length]!);
 }
 
 export function cssVar(name: string): string {

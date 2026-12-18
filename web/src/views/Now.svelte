@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import EnvPanel from '../components/EnvPanel.svelte';
-  import FlowDiagram from '../components/FlowDiagram.svelte';
+  import FlowDiagram, { type NodeId } from '../components/FlowDiagram.svelte';
   import StatTile from '../components/StatTile.svelte';
   import { api, type KpiResponse } from '../lib/api';
   import { loadColor, loadIcon } from '../lib/loads';
+  import { openDrill } from '../lib/drill.svelte';
   import { app, findKey, inv, lv } from '../lib/live.svelte';
   import { ago, fmtEnergy, fmtPct, fmtPower, isoDate } from '../lib/format';
 
@@ -50,6 +51,22 @@
   const timer = setInterval(loadKpi, 5 * 60_000);
   onDestroy(() => clearInterval(timer));
 
+  /** Toccando un nodo del diagramma si apre il grafico della grandezza. */
+  function openNode(id: NodeId): void {
+    if (id === 'house') openDrill({ title: 'Consumo casa', icon: 'house', color: '--c-house', metrics: [{ key: inv('house_power') }] });
+    if (id === 'pv') openDrill({ title: 'Produzione FV', icon: 'solarPanel', color: '--c-pv', metrics: [{ key: inv('pv_power') }] });
+    if (id === 'grid')
+      openDrill({
+        title: 'Rete (positivo = immissione)',
+        icon: 'bolt',
+        color: '--c-grid',
+        metrics: [{ key: inv('grid_power') }],
+        threshold: { value: -threshold, label: 'Soglia prelievo' },
+      });
+    if (id === 'battery')
+      openDrill({ title: 'Batteria', icon: 'battery', color: '--c-battery', metrics: [{ key: inv('soc') }, { key: inv('battery_power') }] });
+  }
+
   const battInfo = $derived(app.live?.info[`${app.meta?.inverter}.battery`] as { minSoc?: number; maxSoc?: number } | undefined);
 </script>
 
@@ -65,49 +82,42 @@
       <h2>Adesso</h2>
       <span class="muted small">aggiornato {ago(app.live?.values[inv('house_power')]?.t)}</span>
     </div>
-    <FlowDiagram {pv} {house} {battery} {grid} {soc} />
+    <FlowDiagram {pv} {house} {battery} {grid} {soc} minSoc={battInfo?.minSoc} onnode={openNode} />
   </section>
 
-  <div class="tiles">
-    <StatTile label="Consumo casa" color="--c-house" icon="house" value={fmtPower(house)} />
-    <StatTile label="Produzione FV" color="--c-pv" icon="solarPanel" value={fmtPower(pv)} />
-    <StatTile
-      label="Rete"
-      color="--c-grid"
-      icon="bolt"
-      value={fmtPower(grid === null ? null : Math.abs(grid))}
-      sub={grid === null ? '' : grid >= 0 ? 'immissione' : 'prelievo'}
-    />
-    <StatTile
-      label="Batteria"
-      color="--c-battery"
-      icon="battery"
-      value={fmtPct(soc)}
-      sub={battery === null ? '' : `${fmtPower(Math.abs(battery))} ${battery > 0 ? 'in carica' : battery < 0 ? 'in scarica' : ''}${battInfo?.minSoc !== undefined ? ` · min ${battInfo.minSoc}%` : ''}`}
-    />
+  <div class="mid">
+    {#if loads.length}<h2 class="section first">Carichi</h2>{/if}
+    <div class="tiles">
     {#each loads as m (m.key)}
       <StatTile
         label={m.name.replace(/^Potenza /, '')}
         value={fmtPower(lv(m.key)?.v ?? null)}
         icon={loadIcon(m.key)}
         color={loadColor(m.key, app.meta?.consumers ?? [])}
+        onclick={() =>
+          openDrill({
+            title: m.name.replace(/^Potenza /, ''),
+            icon: loadIcon(m.key),
+            color: loadColor(m.key, app.meta?.consumers ?? []),
+            metrics: [{ key: m.key, color: loadColor(m.key, app.meta?.consumers ?? []) }],
+          })}
       />
     {/each}
+    </div>
+    <h2 class="section">Oggi finora</h2>
+    <div class="tiles">
+      <StatTile href="#/oggi" label="Prodotto" color="--c-pv" icon="solarPanel" value={fmtEnergy(kpi?.totals.production)} />
+      <StatTile href="#/oggi" label="Consumato" color="--c-house" icon="house" value={fmtEnergy(kpi?.totals.consumption)} />
+      <StatTile href="#/oggi" label="Immesso" color="--c-grid" icon="arrowUp" value={fmtEnergy(kpi?.totals.exported)} />
+      <StatTile href="#/oggi" label="Prelevato" color="--c-grid" icon="arrowDown" value={fmtEnergy(kpi?.totals.imported)} />
+      <StatTile href="#/oggi" label="Autoconsumo" icon="loop" value={fmtPct(kpi?.totals.selfConsumptionPct)} sub="della produzione usata in casa" />
+      <StatTile href="#/oggi" label="Autosufficienza" icon="leaf" value={fmtPct(kpi?.totals.selfSufficiencyPct)} sub="del consumo coperto da FV e batteria" />
+    </div>
   </div>
 
   <div class="env">
     <EnvPanel {rainToday} />
   </div>
-</div>
-
-<h2 class="section">Oggi finora</h2>
-<div class="tiles">
-  <StatTile label="Prodotto" color="--c-pv" icon="solarPanel" value={fmtEnergy(kpi?.totals.production)} />
-  <StatTile label="Consumato" color="--c-house" icon="house" value={fmtEnergy(kpi?.totals.consumption)} />
-  <StatTile label="Immesso" color="--c-grid" icon="arrowUp" value={fmtEnergy(kpi?.totals.exported)} />
-  <StatTile label="Prelevato" color="--c-grid" icon="arrowDown" value={fmtEnergy(kpi?.totals.imported)} />
-  <StatTile label="Autoconsumo" icon="loop" value={fmtPct(kpi?.totals.selfConsumptionPct)} sub="della produzione usata in casa" />
-  <StatTile label="Autosufficienza" icon="leaf" value={fmtPct(kpi?.totals.selfSufficiencyPct)} sub="del consumo coperto da FV e batteria" />
 </div>
 
 <style>
@@ -142,9 +152,9 @@
   .flow {
     grid-area: flow;
   }
-  .layout > .tiles {
+  .mid {
     grid-area: tiles;
-    align-content: start;
+    min-width: 0;
   }
   .env {
     grid-area: env;
@@ -164,5 +174,13 @@
   }
   .section {
     margin: 20px 0 10px;
+  }
+  .section.first {
+    margin-top: 0;
+  }
+  @media (min-width: 900px) {
+    .section.first {
+      margin-top: 4px;
+    }
   }
 </style>

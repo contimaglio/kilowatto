@@ -3,6 +3,7 @@
   import SystemStatus from './components/SystemStatus.svelte';
   import ThemeSwitch from './components/ThemeSwitch.svelte';
   import Icon from './components/Icon.svelte';
+  import MetricDialog from './components/MetricDialog.svelte';
   import Now from './views/Now.svelte';
   import Today from './views/Today.svelte';
   import Periods from './views/Periods.svelte';
@@ -66,6 +67,8 @@
     {/key}
   {/if}
 </main>
+
+{#if app.meta}<MetricDialog />{/if}
 
 <style>
   header {

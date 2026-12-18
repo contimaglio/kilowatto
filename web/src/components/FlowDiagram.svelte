@@ -1,3 +1,7 @@
+<script lang="ts" module>
+  export type NodeId = 'pv' | 'grid' | 'house' | 'battery';
+</script>
+
 <script lang="ts">
   /**
    * Flusso energetico in tempo reale: FV, rete, batteria e casa collegati a un nodo centrale.
@@ -15,8 +19,12 @@
     battery: number | null; // >0 carica
     grid: number | null; // >0 immissione
     soc: number | null;
+    /** SOC minimo impostato sull'inverter, mostrato sotto la batteria. */
+    minSoc?: number;
+    /** Tocco su un nodo (apre il grafico della grandezza). */
+    onnode: (id: NodeId) => void;
   }
-  let { pv, house, battery, grid, soc }: Props = $props();
+  let { pv, house, battery, grid, soc, minSoc, onnode }: Props = $props();
 
   const W = 340;
   const H = 300;
@@ -44,7 +52,10 @@
       node: nodes.battery,
       power: Math.abs(battery ?? 0),
       dir: (battery ?? 0) >= 0 ? ('out' as const) : ('in' as const),
-      sub: battery === null ? '' : battery > 0 ? 'in carica' : battery < 0 ? 'in scarica' : 'ferma',
+      sub:
+        battery === null
+          ? ''
+          : `${battery > 0 ? 'in carica' : battery < 0 ? 'in scarica' : 'ferma'}${minSoc !== undefined ? ` · min ${minSoc}%` : ''}`,
     },
   ]);
 
@@ -87,7 +98,19 @@
     {@const lx = side ? n.x + 40 : n.x}
     {@const anchor = side ? 'start' : 'middle'}
     {@const y0 = side ? n.y - 10 : n.y + 46}
-    <g>
+    <g
+      class="node-btn"
+      role="button"
+      tabindex="0"
+      aria-label={`Grafico ${n.label}`}
+      onclick={() => onnode(l.id as NodeId)}
+      onkeydown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onnode(l.id as NodeId);
+        }
+      }}
+    >
       <circle cx={n.x} cy={n.y} r="36" class="halo" style:fill={`var(${n.color})`} />
       <circle cx={n.x} cy={n.y} r="28" class="node" style:stroke={`var(${n.color})`} />
       <g style:color={`var(${n.color})`}>
@@ -158,6 +181,18 @@
   }
   .halo {
     opacity: 0.12;
+    transition: opacity 0.15s ease;
+  }
+  .node-btn {
+    cursor: pointer;
+    outline: none;
+  }
+  .node-btn:hover .halo,
+  .node-btn:focus-visible .halo {
+    opacity: 0.28;
+  }
+  .node-btn:focus-visible .node {
+    stroke-width: 3;
   }
   .big {
     fill: var(--ink);

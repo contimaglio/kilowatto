@@ -49,3 +49,11 @@ Serve ad acquisire i carichi mancanti (boiler, induzione, prese...). In attesa d
 - [ ] Driver `refoss-em06p` configurabile da devices.yaml (+ test con risposte reali)
 - [ ] Canali in Consumi, "Altro" ricalcolato; canali che misurano linee già coperte esclusi dalla somma
 
+
+## Grafico al tocco di un dato (2026-12-18)
+- [x] Store `lib/drill.svelte.ts` + `MetricDialog.svelte` (dialog, intervalli 6h/24h/7g/30g/1 anno, un grafico per unità, min/media/max o totale)
+- [x] StatTile cliccabile (onclick → grafico, href → link); carichi aprono il grafico, "Oggi finora" porta alla vista Oggi
+- [x] EnvPanel: letture e righe cliccabili
+- [x] Direzione del vento a punti (LineSeries.dots)
+- [x] Rimosse le card FV/casa/rete/batteria (duplicavano il diagramma): nodi del diagramma cliccabili, SOC minimo sotto la batteria; "Oggi finora" spostato nella colonna centrale
+- [x] Typecheck, test, build, verifica visiva (chiaro e scuro)
