@@ -1,0 +1,284 @@
+# kilowatto
+
+Monitoraggio energetico di casa su Raspberry Pi 4. Legge i dati da:
+- inverter Huawei SUN2000 con batteria e smart meter (Modbus TCP);
+- Shelly EM (lavatrice e asciugatrice, pompa di calore);
+- Shelly H&T (camera);
+- stazione meteo della Regione Toscana.
+
+I dati vengono salvati in TimescaleDB. Un'interfaccia web responsive mostra flussi, KPI, consumi, diagnostica dell'impianto e correlazioni col meteo, e gli alert arrivano su Telegram. Il backup giornaliero va su Google Drive.
+
+Le specifiche complete sono in [specs.md](specs.md).
+
+```
+┌──────────────── Raspberry Pi 4 ────────────────┐
+│  app (Node.js)                timescaledb      │
+│  ├─ collector  ──buffer 5 min──▶ measurement   │
+│  ├─ API + UI :3000             continuous agg. │
+│  ├─ alert ─▶ Telegram                          │
+│  └─ backup 03:30 ─▶ rclone ─▶ Google Drive     │
+└────────────────────────────────────────────────┘
+   ▲ Modbus 6607   ▲ HTTP poll   ▲ push /ingest/ht   ▲ JSON
+   inverter        Shelly EM     Shelly H&T          Regione Toscana
+```
+
+---
+
+## 1. Preparare il Raspberry Pi
+
+### 1.1 Sistema operativo
+1. Con Raspberry Pi Imager installa **Raspberry Pi OS Lite (64 bit)**: l'immagine TimescaleDB esiste solo per arm64. Nelle opzioni abilita SSH, imposta utente e Wi-Fi o rete cablata (meglio la rete cablata).
+2. Nel router prenota un **IP fisso** per il Pi, lo Shelly EM e lo Shelly H&T. Il Pi deve avere un IP fisso perché è l'H&T a chiamarlo.
+3. Aggiorna il sistema:
+   ```sh
+   sudo apt update && sudo apt full-upgrade -y && sudo reboot
+   ```
+
+### 1.2 Docker e Tailscale
+```sh
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER      # poi esci e rientra
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+```
+Da fuori casa l'interfaccia si raggiunge con `http://<nome-tailscale-del-pi>:3000`. **Non inoltrare la porta 3000 dal router**: l'interfaccia non ha autenticazione.
+
+### 1.3 Ridurre le scritture sulla SD (spec §6)
+Su SD questi passi sono obbligatori; su SSD sono comunque consigliati.
+
+**Log di sistema solo in RAM:**
+```sh
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=volatile\nRuntimeMaxUse=30M\n' | sudo tee /etc/systemd/journald.conf.d/volatile.conf
+sudo systemctl restart systemd-journald
+```
+
+**`noatime`:** controlla che in `/etc/fstab` la partizione `/` abbia `noatime` tra le opzioni. Su Raspberry Pi OS c'è già di solito.
+
+**Swap:**
+- su Raspberry Pi OS *trixie* lo swap è già su zram;
+- su *bookworm* disattiva lo swapfile su SD e usa zram:
+  ```sh
+  sudo dphys-swapfile swapoff && sudo systemctl disable dphys-swapfile
+  sudo apt install -y zram-tools
+  ```
+
+**Log dei container:** sono già limitati dal compose (`driver: local`, 1 MB × 2).
+
+### 1.4 Orologio: avviare Docker dopo la sincronizzazione NTP
+Il Pi 4 non ha un orologio con batteria tampone. Dopo un blackout l'ora resta sbagliata finché NTP non si sincronizza. L'app scarta comunque i dati con un orologio palesemente sbagliato, ma conviene far partire Docker dopo la sincronizzazione, con un limite di 3 minuti nel caso manchi internet:
+```sh
+sudo systemctl enable systemd-time-wait-sync
+sudo mkdir -p /etc/systemd/system/systemd-time-wait-sync.service.d /etc/systemd/system/docker.service.d
+printf '[Service]\nTimeoutStartSec=180\n' | sudo tee /etc/systemd/system/systemd-time-wait-sync.service.d/timeout.conf
+printf '[Unit]\nWants=time-sync.target\nAfter=time-sync.target\n' | sudo tee /etc/systemd/system/docker.service.d/10-time-sync.conf
+sudo systemctl daemon-reload
+```
+
+---
+
+## 2. Installare kilowatto
+
+```sh
+git clone <url-del-repository> ~/kilowatto     # oppure copia la cartella
+cd ~/kilowatto
+cp .env.example .env
+nano .env                                      # IP, password del DB, Telegram, ...
+nano config/devices.yaml                       # controlla dispositivi e soglie
+mkdir -p data rclone
+docker compose up -d --build
+```
+
+La prima build sul Pi richiede qualche minuto. Al primo avvio:
+- l'app crea lo schema del database (hypertable, continuous aggregate, policy);
+- l'app inizia a leggere i dispositivi.
+
+**Verifica:**
+- `http://<ip-pi>:3000` mostra l'interfaccia. Il menu **Sistema**, in alto a destra, mostra lo stato di ogni dispositivo.
+- `http://<ip-pi>:3000/api/health` risponde con `200`.
+- `docker compose logs -f app` mostra gli errori. Per il primo avvio può servire `LOG_LEVEL=info` in `.env`, seguito da `docker compose up -d`.
+
+**Inverter:** se il log riporta errori Modbus, prova `INVERTER_UNIT_ID=1` (oppure `0`) e riavvia con `docker compose up -d`.
+
+### 2.1 Variabili principali di `.env`
+
+| Variabile | Significato |
+|---|---|
+| `INVERTER_HOST`, `INVERTER_PORT`, `INVERTER_UNIT_ID` | Modbus TCP dell'inverter (porta 6607) |
+| `SHELLY_EM_HOST` | IP dello Shelly EM |
+| `PGPASSWORD` | password del database: sceglila tu, prima del primo avvio |
+| `DATA_DIR` | cartella dei dati di PostgreSQL sull'host (vedi §6) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | alert; se vuoti, gli alert finiscono solo nel log |
+| `BACKUP_ENABLED`, `BACKUP_REMOTE` | backup su Google Drive |
+| `LOG_LEVEL` | `warn` di default |
+
+`.env` contiene segreti: **non va nel backup né in git**. Conservane una copia in un password manager.
+
+### 2.2 `config/devices.yaml`
+Contiene i dispositivi, il flag dei KPI e le soglie degli alert. Ogni voce ha un `code`, che identifica il dispositivo nel database: **non cambiarlo dopo il primo avvio**. Un nuovo Shelly dello stesso tipo si aggiunge con una nuova voce, senza toccare il codice. Dopo ogni modifica: `docker compose restart app`.
+
+---
+
+## 3. Configurare i dispositivi
+
+### 3.1 Shelly H&T (Gen1)
+Il dispositivo dorme e si sveglia circa ogni 10 minuti, quindi è lui a inviare i dati. Dall'interfaccia web dell'H&T:
+1. **Settings → Sensor → External power supply**: attivo (già fatto).
+2. **Actions → Report sensor values**: abilitato, URL `http://<ip-pi>:3000/ingest/ht`. Il dispositivo aggiunge da solo `?hum=..&temp=..&id=..`.
+3. Soglie a 0,5 °C e 1 % RH; periodo di sleep a 1 h, come ripiego.
+4. Controlla in `http://192.168.77.107/settings` che risulti `"external_power": 1`.
+
+Dopo il primo report, nel menu **Sistema** la camera risulta online. Il campo `shelly_id` in `devices.yaml` deve coincidere con l'`id` inviato (`shellyht-D46C67`).
+
+### 3.2 Shelly EM (Gen1)
+Basta che risponda su `http://<ip>/status`. In `devices.yaml`:
+- canale 0 = lavatrice e asciugatrice;
+- canale 1 = pompa di calore. Il suo `code` deve contenere `heatpump`, perché la vista Clima lo usa per la correlazione con i gradi giorno.
+
+---
+
+## 4. Alert su Telegram
+
+1. Su Telegram scrivi a **@BotFather** → `/newbot` e copia il token.
+2. Manda un messaggio qualsiasi al nuovo bot, poi apri `https://api.telegram.org/bot<TOKEN>/getUpdates` e copia `chat.id`.
+3. In `.env` imposta `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`, poi `docker compose up -d`.
+4. **Prova:** menu **Sistema** → **Invia notifica di prova** (al massimo una al minuto), oppure da terminale:
+   ```sh
+   docker compose exec app node dist/index.js telegram-test
+   ```
+   Se l'invio fallisce viene mostrato il motivo indicato da Telegram, per esempio `Unauthorized` (token errato) o `chat not found` (chat id errato, oppure al bot non è mai stato scritto).
+
+**Alert attivi** (le soglie sono in `devices.yaml`):
+- prelievo dalla rete oltre 3,5 kW, con l'elenco dei carichi accesi;
+- allarmi e stato anomalo dell'inverter;
+- scostamento tra le stringhe oltre il 10 % per 15 minuti;
+- dispositivo offline;
+- backup fallito;
+- disco quasi pieno.
+
+---
+
+## 5. Backup su Google Drive
+
+Ogni notte alle 03:30 l'app esegue `pg_dump -Fc | rclone rcat`: il dump va direttamente su Drive, senza file temporanei sulla SD. Insieme al dump carica un archivio di `config/`. Conserva 7 copie giornaliere e 4 domenicali.
+
+```
+gdrive:kilowatto/db/kilowatto-AAAA-MM-GG.dump
+gdrive:kilowatto/config/kilowatto-config-AAAA-MM-GG.tar.gz
+```
+
+### 5.1 Autorizzare rclone (una volta sola)
+Il Pi non ha un browser, quindi l'autorizzazione si fa in due passi.
+
+1. **Sul PC**, con [rclone](https://rclone.org/downloads/) installato:
+   ```sh
+   rclone authorize "drive"
+   ```
+   Accedi con il tuo account Google e copia il token JSON che compare nel terminale.
+2. **Sul Pi**:
+   ```sh
+   cd ~/kilowatto
+   sudo chown 1000:1000 rclone            # l'app gira come utente 1000
+   docker compose run --rm --no-deps --entrypoint rclone app config
+   ```
+   - `n` (new remote), nome **`gdrive`**, storage `drive`;
+   - client id e secret vuoti;
+   - scope `drive.file`: rclone vede solo i file che crea lui, cioè il minimo necessario;
+   - alla domanda *Use auto config?* rispondi `n` e incolla il token copiato al passo 1.
+3. Prova un backup manuale:
+   ```sh
+   docker compose exec app node dist/index.js backup
+   ```
+4. In `.env` imposta `BACKUP_ENABLED=true`, poi `docker compose up -d`.
+
+L'esito dell'ultimo backup è visibile nel menu **Sistema**. Se un backup fallisce arriva un alert.
+
+### 5.2 Ripristino
+Il server deve avere **la stessa versione di TimescaleDB** del backup: è fissata nel compose, `2.32.3-pg16`. Il dump passa in streaming da Drive al database, senza file intermedi.
+
+```sh
+cd ~/kilowatto
+docker compose stop app
+DUMP=gdrive:kilowatto/db/kilowatto-AAAA-MM-GG.dump
+
+# database vuoto (ATTENZIONE: cancella i dati attuali)
+docker compose exec -T timescaledb psql -U kilowatto -d postgres \
+  -c "DROP DATABASE IF EXISTS kilowatto;" -c "CREATE DATABASE kilowatto;"
+docker compose exec -T timescaledb psql -U kilowatto -d kilowatto \
+  -c "CREATE EXTENSION IF NOT EXISTS timescaledb;" -c "SELECT timescaledb_pre_restore();"
+
+docker compose run --rm --no-deps -T --entrypoint rclone app cat "$DUMP" \
+  | docker compose exec -T timescaledb pg_restore -U kilowatto -d kilowatto --no-owner
+
+docker compose exec -T timescaledb psql -U kilowatto -d kilowatto -c "SELECT timescaledb_post_restore();"
+docker compose start app
+```
+- Sostituisci `kilowatto` con i valori di `PGUSER` e `PGDATABASE`, se li hai cambiati.
+- Un messaggio su `extension "timescaledb" already exists` durante `pg_restore` è normale.
+- Per recuperare la configurazione: `rclone cat gdrive:kilowatto/config/kilowatto-config-AAAA-MM-GG.tar.gz | tar -xz -C config/`.
+
+**Prova il ripristino almeno una volta**, per esempio su un PC con Docker: un backup mai ripristinato non è un backup.
+
+---
+
+## 6. Passare dalla SD all'SSD
+
+Hardware consigliato: SSD SATA da 2,5" (Crucial MX500 o Samsung 870 EVO) con adattatore USB 3 UASP (chip ASMedia ASM1153E o ASM235CM), su una porta USB 3 blu.
+
+1. `docker compose down`: l'app svuota il buffer sul DB prima di uscire.
+2. Scegli una delle due strade:
+   - **(a)** clona l'intera SD sull'SSD (*SD Card Copier*, oppure `rpi-clone`);
+   - **(b)** installa il sistema da zero sull'SSD e copia `~/kilowatto`: la cartella `DATA_DIR`, `.env`, `config/` e `rclone/`.
+3. Configura l'avvio da USB: `sudo rpi-eeprom-update -a`, poi `sudo raspi-config` → *Advanced* → *Boot Order* → *USB Boot*.
+4. Se i dati stanno su un altro percorso, aggiorna `DATA_DIR` in `.env`.
+5. `docker compose up -d` e verifica `/api/health` e i grafici storici.
+
+---
+
+## 7. Manutenzione
+
+| Cosa | Comando |
+|---|---|
+| Aggiornare il software | `git pull && docker compose up -d --build` |
+| Log dell'app | `docker compose logs -f --tail 200 app` |
+| Stato dei container | `docker compose ps` |
+| Backup manuale | `docker compose exec app node dist/index.js backup` |
+| Notifica Telegram di prova | `docker compose exec app node dist/index.js telegram-test` |
+| Console SQL | `docker compose exec timescaledb psql -U kilowatto` |
+| Riavvio dopo una modifica a `devices.yaml` | `docker compose restart app` |
+
+- Lo spegnimento (`docker compose down`, oppure il riavvio del Pi) scrive su disco il buffer degli ultimi minuti. In caso di blackout si perdono **al massimo 5 minuti** di dati (`FLUSH_INTERVAL_SEC`).
+- Prima di aggiornare TimescaleDB fai un backup, poi cambia il tag nel compose ed esegui `ALTER EXTENSION timescaledb UPDATE;`.
+
+---
+
+## 8. Sviluppo
+
+Requisiti: Node.js 24 e Docker.
+
+```sh
+npm install
+npm run typecheck      # tsc (app) + svelte-check (web)
+npm test               # test unitari (vitest)
+npm run build          # web → app/public, app → app/dist
+```
+
+**Esecuzione locale:**
+1. Avvia solo il database, pubblicando la porta 5432 con un file `docker-compose.override.yml` che non va in git:
+   ```yaml
+   services:
+     timescaledb:
+       ports: ["127.0.0.1:5432:5432"]
+   ```
+   poi `docker compose up -d timescaledb`.
+2. Avvia il backend con `npm run dev -w app`, impostando prima le variabili `PGHOST=localhost`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `DEVICES_FILE=../config/devices.yaml`, `CONFIG_DIR=../config` e `PUBLIC_DIR=public`, più gli IP dei dispositivi.
+3. Avvia il frontend con `npm run dev -w web`: Vite gira su `:5173` e inoltra `/api` al backend su `:3000`.
+
+**Struttura del repository:**
+- `app/`:
+  - `src/`: backend con driver, store, calcoli, query, API, alert e backup;
+  - `migrations/`: schema SQL;
+  - `test/`.
+- `web/`: frontend in Svelte 5 + Vite + uPlot.
+- `config/devices.yaml`: dispositivi e soglie.
+- `docker/`, `Dockerfile`, `docker-compose.yml`.

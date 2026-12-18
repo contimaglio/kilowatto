@@ -1,0 +1,14 @@
+{
+  "name": "kilowatto",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "app",
+    "web"
+  ],
+  "scripts": {
+    "build": "npm run build -w web && npm run build -w app",
+    "test": "npm test -w app",
+    "typecheck": "npm run typecheck -w app && npm run check -w web"
+  }
+}

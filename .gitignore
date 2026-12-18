@@ -1,0 +1,10 @@
+node_modules/
+dist/
+app/public/
+*.log
+.env
+rclone/rclone.conf
+data/
+coverage/
+.DS_Store
+docker-compose.override.yml

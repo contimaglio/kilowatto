@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+app/public
+.git
+.claude
+.env
+.env.*
+data
+rclone
+config
+**/*.log
+coverage

@@ -1,0 +1,63 @@
+# Dispositivi, KPI e soglie degli alert (spec §2).
+# Si possono usare variabili d'ambiente: ${NOME} oppure ${NOME:-default}.
+# Un nuovo Shelly dello stesso tipo = una nuova voce qui, senza toccare il codice.
+# Il campo `code` identifica il dispositivo nel DB: non cambiarlo dopo il primo avvio.
+
+timezone: Europe/Rome
+
+devices:
+  - code: inverter
+    driver: huawei-modbus
+    name: Inverter Huawei SUN2000-6KTL-L1
+    host: ${INVERTER_HOST}
+    port: ${INVERTER_PORT:-6607}
+    unit_id: ${INVERTER_UNIT_ID:-0}
+    # battery_capacity_kwh: 5   # se assente si legge dal registro 37758
+
+  - code: em
+    driver: shelly-gen1-em
+    name: Shelly EM
+    host: ${SHELLY_EM_HOST}
+    interval_sec: 60
+    channels:
+      - index: 0
+        code: washer
+        name: Lavatrice + asciugatrice
+        voltage: true
+      - index: 1
+        code: heatpump
+        name: Pompa di calore
+
+  - code: ht
+    driver: shelly-gen1-ht
+    name: Camera
+    shelly_id: shellyht-D46C67
+    # Con "External power supply" attivo il Gen1 si sveglia circa ogni 10 minuti.
+    expected_interval_min: 10
+
+  - code: meteo
+    driver: toscana-cfr
+    name: Stazione meteo TOS11000045
+    station_id: TOS11000045
+    schedule: "10,25,40,55 * * * *"
+
+kpi:
+  # TODO spec §4.3: true se 32106/32114 includono la scarica della batteria (variante B).
+  yield_includes_battery: false
+
+alerts:
+  grid_import:
+    threshold_w: 3500   # rischio che scatti il contatore
+    release_w: 3300
+    consecutive: 2
+    repeat_min: 5
+    release_sec: 60
+  strings:
+    min_pv_w: 500
+    deviation_pct: 10
+    duration_min: 15
+  offline:
+    polling_min: 10      # inverter e Shelly EM
+    push_intervals: 3    # H&T: 3 × expected_interval_min = 30 min
+    toscana_cycles: 3
+  disk_free_pct: 15

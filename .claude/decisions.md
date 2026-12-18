@@ -1,0 +1,83 @@
+# Decisioni tecniche — kilowatto
+
+Formato: decisione, poi motivazione.
+
+## 2026-12-18 — Revisione delle specifiche
+
+- **Hardware: Raspberry Pi 4 (4/8 GB), OS a 64 bit.** Per ora su SD, poi su SSD SATA con adattatore USB 3 UASP (chip ASMedia) e avvio dell'intero OS da SSD.
+  Perché: TimescaleDB arm64 richiede un OS a 64 bit; l'SSD elimina il problema dell'usura della SD.
+- **Stack: Node.js / TypeScript, Fastify, `modbus-serial`.** Scelta dell'utente.
+- **Frontend: Svelte 5 + Vite (build statica servita da Fastify), uPlot, SSE, SVG custom per il flusso energetico.**
+  Perché: l'utente vuole un'interfaccia leggera e custom, non Grafana, perché i dati FV vanno correlati e interpretati.
+- **Deploy: 2 container (`app` e `timescaledb`).** Collector, API e UI stanno in un unico processo Node.
+  Perché: meno RAM e meno complessità sul Pi.
+- **Nessuna autenticazione; accesso remoto via Tailscale.** Scelta dell'utente. L'interfaccia non va mai esposta su internet.
+- **Inverter Huawei: Modbus TCP sulla porta 6607, connettività verificata dall'utente.**
+- **Consumo istantaneo = P_AC (32080) − P_rete (37113).**
+  Perché: la potenza della batteria è sul lato DC ed è già inclusa nella P_AC; sommarla porterebbe a contarla due volte.
+- **Formula del consumo giornaliero: provvisoria.** Dipende da cosa misura 32114/32106 (uscita AC o produzione PV): TODO, verifica dell'utente con FusionSolar.
+- **Contatori di energia letti ogni 5 minuti, non una volta al giorno.** I delta si calcolano con continuous aggregate.
+  Perché: si regge una lettura fallita e si ottiene anche il dettaglio orario.
+- **Shelly H&T SHHT-1 Gen1: acquisizione in push**, con report URL `GET /ingest/ht?hum&temp&id`.
+  Perché: il dispositivo va in sleep (verificato: uptime 14 s, `external_power: 0`). Anche con l'USB si sveglia solo circa ogni 10 minuti.
+  Nel DB si salvano solo i valori ricevuti; la vista al minuto si ottiene con `time_bucket_gapfill` + `locf`.
+- **Shelly EM Gen1 (SHEM): polling ogni minuto di `/status`, potenza più contatori di energia (`total`).**
+  Perché: i contatori danno consumi esatti anche con i picchi che il polling istantaneo perde.
+- **Regione Toscana: interrogazione ai minuti 10/25/40/55, con retry dopo 2 minuti (al massimo 2) se il dato non è pronto.**
+  L'endpoint restituisce JSON con solo l'ultima lettura. I timestamp sono in ora locale (confermato dall'utente). Si salva con upsert sul timestamp dell'osservazione di ciascun sensore.
+- **Scrittura a blocchi: flush ogni 5 minuti e flush su SIGTERM.** Il tempo reale si serve dalla memoria.
+  Perché: meno scritture sulla SD; al massimo 5 minuti di dati persi se va via la corrente.
+- **Conservazione: dati grezzi per 1 anno, compressi dopo 7 giorni; aggregati orari e giornalieri per sempre.**
+- **Backup: `pg_dump -Fc | rclone rcat` su Google Drive, con OAuth utente; 7 copie giornaliere e 4 settimanali.**
+  Perché: i service account non hanno spazio su "My Drive"; lo streaming evita di scrivere il dump sulla SD.
+- **Alert Telegram:**
+  - prelievo dalla rete > 3,5 kW (rischio di distacco del contatore);
+  - allarmi dell'inverter;
+  - stringhe sbilanciate;
+  - dispositivi offline;
+  - backup fallito.
+
+  **Nessun alert sul SOC basso**: la batteria arriva al 5 % ogni notte.
+- **Schema: `measurement` è l'unica hypertable** (chunk da 7 giorni, compressione dopo 7 giorni con `segmentby metric_id`, retention 1 anno). **`event` è una tabella normale.** Il campo `metric.agg` guida le continuous aggregate.
+  Perché: stati e allarmi sono pochissime righe e una hypertable non porterebbe vantaggi. Le continuous aggregate invece richiedono una hypertable come sorgente.
+## 2026-12-18 — Implementazione
+
+- **Client Modbus TCP scritto in casa (net.Socket, funzione 0x03) invece di `modbus-serial`.**
+  Perché: `modbus-serial` porta con sé `serialport`, che ha binding nativi problematici su Alpine/arm64. A noi serve solo leggere holding register via TCP, cioè circa 100 righe. In più si controllano direttamente pausa dopo la connessione, timeout e serializzazione delle richieste.
+- **Dipendenze minime del backend:** `fastify`, `@fastify/static`, `pg`, `croner`, `yaml`, `zod`. Logger custom (niente pino). Telegram via `fetch`.
+- **Immagine `node:24-trixie-slim` (Debian) per build e runtime, `postgresql-client-16` dal repository PGDG, `rclone` ufficiale copiato da `rclone/rclone:1.76`.** Sostituisce la scelta iniziale `node:22-alpine`.
+  Perché: per `postgresql16-client` su Alpine non risulta una build aarch64 (verifica di dicembre 2026), e `pg_dump` deve avere la stessa major del server (pg16). PGDG pubblica il client 16 per arm64. Il build su glibc evita anche problemi con i binari nativi di Vite e TypeScript 7. Node 24 come in sviluppo locale.
+  rclone di Debian trixie è la 1.60.1 (2022): troppo vecchio per le API di Google, quindi si usa il binario statico ufficiale (multi-arch).
+  Dimensioni misurate (amd64): 139 MB compressi, ~600 MB su disco nello store containerd; TimescaleDB 673 MB.
+- **TimescaleDB fissato a `timescale/timescaledb:2.32.3-pg16`** (ultimo tag pg16 con arm64 a dicembre 2026). Per aggiornarlo: backup, cambio tag, `ALTER EXTENSION timescaledb UPDATE`.
+- **Tuning di §5.5 con `-c` nel `command` del compose**, non con un file montato.
+  Perché: i `-c` hanno la precedenza sul `postgresql.conf` generato da timescaledb-tune; montare un `config_file` esterno sposterebbe anche `data_directory` e `hba_file`.
+- **`BUILD_TIME` scritto in un file durante la build e caricato dall'entrypoint**: nessun build arg da passare a mano.
+- **`DISK_PATH` (default `/`, nel compose `/data`)**: l'alert sullo spazio misura il disco dei dati, che dopo la migrazione può essere l'SSD.
+- **`${VAR}` in `devices.yaml` sostituite dopo il parsing, solo nei valori stringa.**
+  Perché: prima la sostituzione girava sul testo grezzo e falliva sui commenti che citano `${...}`; inoltre un valore sostituito poteva alterare la struttura YAML.
+- **Pioggia: `CUM00` = pioggia dell'intervallo da 15 minuti che termina al timestamp** (default, da verificare). Il driver confronta la somma degli ultimi 4 `CUM00` con `CUM01` e logga un warning se non coincidono.
+  Dati osservati: alle 18:00 `CUM00` 0,4 e `CUM01` 4,6.
+- **Delta giornalieri dei contatori = last(giorno) − last(giorno precedente)**, con lag nella query KPI; se il giorno precedente non c'è, si usa last − first.
+  Perché: last − first dentro il bucket perderebbe l'energia tra l'ultimo campione di un giorno e il primo del successivo.
+- **Continuous aggregate direttamente su `measurement`** (non gerarchiche), con `materialized_only = false` per includere i dati recenti. Ogni bucket calcola avg, min, max, first, last, sum e le componenti sin/cos; chi legge sceglie in base a `metric.agg`.
+- **Serie sparse (H&T): la "locf" si fa nel grafico (linea a gradini)**, non con `time_bucket_gapfill` nella query.
+  Perché: visivamente è equivalente e le query restano semplici.
+
+- **svelte-check con TypeScript 7 tramite `@sveltejs/ts-content-mapper`** (`contentMappers` nel `web/tsconfig.json`).
+  Perché: con i workspace npm il TypeScript 7 di `app` viene sollevato nella root e svelte-check carica quello; un TS5 locale a `web` veniva ignorato. Il content mapper è la strada indicata da svelte-check; verificato che rileva gli errori nei file `.svelte`.
+- **Router a hash nel frontend** (`#/oggi`, …): nessuna libreria, e il backend non deve gestire il fallback delle rotte SPA.
+
+- **Tema: Auto (default, segue il sistema) / Chiaro / Scuro**, scelta salvata in localStorage (`kilowatto.theme`) e applicata con `<html data-theme>`. I token scuri sono ripetuti per `[data-theme='dark']` e per la media query con `:not([data-theme='light'])`. I grafici uPlot (canvas) si ricostruiscono su `theme.version`.
+- **Grafici: i buchi creati dall'allineamento di serie con cadenze diverse diventano `undefined` (uPlot li scavalca); restano `null` solo i buchi più lunghi di 3 volte la cadenza tipica della serie.**
+  Perché: H&T (~10 min) e stazione (15 min) su timestamp diversi producevano linee spezzate o invisibili. È emerso dalla verifica visiva.
+- **Colori per entità anche in Storico**: FV, casa, batteria e rete hanno sempre il loro colore; le altre metriche prendono i colori restanti in ordine fisso.
+- **Asse del tempo in formato italiano a 24 ore** (formati e nomi dei mesi passati a uPlot); prima usava il default americano.
+- **Chart: `width` non è una dipendenza della ricostruzione**; i ridimensionamenti passano da `setSize`.
+
+- **Notifica Telegram di prova**: pulsante nel menu Sistema (`POST /api/telegram/test`, solo da IP privato, al massimo una al minuto) e comando `node dist/index.js telegram-test`, che non richiede il DB. Un solo tentativo, con la descrizione dell'errore di Telegram; il token viene mascherato nei messaggi.
+  Perché: `send()` ripete e in caso di errore scrive solo nel log, quindi non serviva a verificare la configurazione.
+
+## Decisioni di specifica (continua)
+
+- **Confronto tra le stringhe (le due stringhe sono identiche): |P1−P2|/max(P1,P2), calcolato solo sopra 500 W.** Anomalia se supera il 10 % per 15 minuti.
