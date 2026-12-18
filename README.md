@@ -132,8 +132,8 @@ Dopo il primo report, nel menu **Sistema** la camera risulta online. Il campo `s
 
 ### 3.2 Shelly EM (Gen1)
 Basta che risponda su `http://<ip>/status`. In `devices.yaml`:
-- canale 0 = lavatrice e asciugatrice;
-- canale 1 = pompa di calore. Il suo `code` deve contenere `heatpump`, perché la vista Clima lo usa per la correlazione con i gradi giorno.
+- canale 0 = pompa di calore. Il suo `code` deve contenere `heatpump`, perché la vista Clima lo usa per la correlazione con i gradi giorno;
+- canale 1 = lavatrice e asciugatrice.
 
 ---
 

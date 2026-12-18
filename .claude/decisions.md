@@ -83,6 +83,7 @@ Formato: decisione, poi motivazione.
 - **Stile**: ombre morbide a due livelli, angoli da 16 px, sfondo con sfumature tenui nei colori FV/casa, header semitrasparente con blur, navigazione a pillola. Superfici dei grafici invariate (#ffffff / #191919), perché la palette è validata su quelle.
 - **Dettaglio al tocco**: un solo `<dialog>` globale (`MetricDialog`) aperto da uno store, non una route: si chiude con Esc o toccando fuori e non perde lo stato della pagina. Un grafico per unità (batteria = SOC + potenza su due grafici), step automatico del server, aggiornamento ogni 60 s negli intervalli brevi.
 - **Niente doppioni nella vista Ora**: FV, casa, rete e batteria stanno solo nel diagramma dei flussi (nodi cliccabili); le card restano per i carichi e per i totali del giorno.
+- **Canali Shelly EM corretti (2026-12-18)**: sull'impianto il canale 0 è la pompa di calore e l'1 la lavatrice. Nel file si cambia solo `index`, non l'ordine dell'elenco, così i colori restano gli stessi. Lo storico già registrato si corregge scambiando i `code` delle 4 righe in `metric` (washer/heatpump × power/energy): le misure restano dove sono e le continuous aggregate non vanno ricalcolate, perché sono raggruppate per `metric_id`.
 
 ## Decisioni di specifica (continua)
 

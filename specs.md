@@ -33,7 +33,7 @@ Dispositivi futuri: boiler dell'acqua sanitaria, piano a induzione, prese (linea
   - id e tipo del driver (`huawei-modbus`, `shelly-gen1-em`, `shelly-gen1-ht`, `toscana-cfr`);
   - indirizzo;
   - intervallo di polling;
-  - mappatura dei canali (per esempio EM canale 0 = lavatrice+asciugatrice, canale 1 = pompa di calore);
+  - mappatura dei canali (per esempio EM canale 0 = pompa di calore, canale 1 = lavatrice+asciugatrice);
   - unità di misura;
   - tipo della metrica: `gauge` (valore istantaneo), `counter` (contatore monotono) oppure `state` (stato o allarme).
 - Aggiungere un nuovo Shelly dello stesso tipo = aggiungere una voce in `devices.yaml`, senza toccare il codice.
@@ -101,8 +101,8 @@ Non si acquisiscono:
 
 - I **consumi** (orari e giornalieri) si calcolano dal contatore `total`, non dalla potenza istantanea. Così sono esatti anche con i picchi che il campionamento al minuto non vede.
 - Mappatura di default dei canali:
-  - canale 0 = lavatrice+asciugatrice;
-  - canale 1 = pompa di calore.
+  - canale 0 = pompa di calore;
+  - canale 1 = lavatrice+asciugatrice (verificato sull'impianto il 2026-12-18).
 
 ### 3.3 Shelly H&T Gen1: push
 

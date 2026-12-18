@@ -19,14 +19,15 @@ devices:
     name: Shelly EM
     host: ${SHELLY_EM_HOST}
     interval_sec: 60
+    # L'ordine dell'elenco decide i colori (primo = --c-load-1); conta solo `index` per il canale fisico.
     channels:
-      - index: 0
+      - index: 1
         code: washer
         name: Lavatrice + asciugatrice
-        voltage: true
-      - index: 1
+      - index: 0
         code: heatpump
         name: Pompa di calore
+        voltage: true
 
   - code: ht
     driver: shelly-gen1-ht
