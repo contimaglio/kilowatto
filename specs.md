@@ -200,7 +200,7 @@ Non si acquisiscono:
 
 I delta dei contatori si calcolano come ultimo − primo valore del periodo, sul giorno in `Europe/Rome` (giorni da 23 o 25 ore inclusi).
 
-**TODO (verifica a carico dell'utente):** in una giornata con la batteria attiva, confrontare 32114 con la "produzione FV" di FusionSolar e con l'integrale di 32064. Il confronto dice quale delle due varianti seguenti vale.
+**Verificato il 2026-12-19 → variante B.** Sui dati del Pi (20 intervalli da 15 minuti senza buchi, batteria attiva: 2,08 kWh caricati, 2,14 kWh scaricati) la regressione dà Δ32114 ≈ 1,01·∫PV − 1,03·carica + 0,98·scarica, cioè l'uscita AC dell'inverter. Errore medio per intervallo: 0,006 kWh contro ∫32080 (uscita AC), 0,25 kWh contro ∫32064 (produzione FV). La produzione FV vera si ricava quindi integrando 32064.
 
 **Variante A**: 32106 = produzione FV (default provvisorio, formule originali):
 - `Consumo = Δprodotta − Δimmessa + Δprelevata − (Δcaricata − Δscaricata)`

@@ -31,7 +31,8 @@
   - [ ] primo avvio sul Pi con i dispositivi reali (unit id Modbus, report H&T, Toscana)
 
 ## TODO esterni (a carico dell'utente)
-- [ ] Verificare la semantica di 32114/32106 rispetto a FusionSolar (decide la formula del consumo giornaliero)
+- [x] Semantica di 32114/32106: uscita AC (variante B), verificata sui dati del Pi del 2026-12-19; `yield_includes_battery: true`
+- [ ] Sul Pi: deploy del flag (git pull + up -d --build)
 - [ ] Verificare il significato di CUM00 (default: pioggia dell'ultimo intervallo da 15 min; il driver controlla la coerenza con CUM01)
 - [x] H&T: External power supply attivato (2026-12-18)
 - [ ] H&T: verificare in /settings che `external_power` valga 1

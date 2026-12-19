@@ -70,8 +70,9 @@ devices:
     schedule: "10,25,40,55 * * * *"
 
 kpi:
-  # TODO spec §4.3: true se 32106/32114 includono la scarica della batteria (variante B).
-  yield_includes_battery: false
+  # Spec §4.3, verificato il 2026-12-19 sui dati del Pi: 32106/32114 contano l'uscita AC
+  # dell'inverter (produzione FV − carica + scarica della batteria), quindi variante B.
+  yield_includes_battery: true
 
 alerts:
   grid_import:

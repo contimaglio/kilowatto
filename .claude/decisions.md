@@ -15,7 +15,7 @@ Formato: decisione, poi motivazione.
 - **Inverter Huawei: Modbus TCP sulla porta 6607, connettività verificata dall'utente.**
 - **Consumo istantaneo = P_AC (32080) − P_rete (37113).**
   Perché: la potenza della batteria è sul lato DC ed è già inclusa nella P_AC; sommarla porterebbe a contarla due volte.
-- **Formula del consumo giornaliero: provvisoria.** Dipende da cosa misura 32114/32106 (uscita AC o produzione PV): TODO, verifica dell'utente con FusionSolar.
+- **Formula del consumo giornaliero: variante B (verificata il 2026-12-19).** 32114/32106 contano l'uscita AC dell'inverter, scarica della batteria inclusa e carica dai pannelli esclusa: Δ32114 ≈ ∫32080 (errore 0,006 kWh ogni 15 min) e non ∫32064 (errore 0,25 kWh). Consumo = prodotta − immessa + prelevata; produzione FV = ∫32064. Flag `yield_includes_battery: true`; i KPI si calcolano a ogni richiesta, quindi vale anche per i giorni passati senza ricalcolare gli aggregati.
 - **Contatori di energia letti ogni 5 minuti, non una volta al giorno.** I delta si calcolano con continuous aggregate.
   Perché: si regge una lettura fallita e si ottiene anche il dettaglio orario.
 - **Shelly H&T SHHT-1 Gen1: acquisizione in push**, con report URL `GET /ingest/ht?hum&temp&id`.
