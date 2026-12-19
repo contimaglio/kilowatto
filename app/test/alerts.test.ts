@@ -9,6 +9,7 @@ const cfg = {
   grid_import: { threshold_w: 3500, release_w: 3300, consecutive: 2, repeat_min: 5, release_sec: 60 },
   strings: { min_pv_w: 500, deviation_pct: 10, duration_min: 15 },
   offline: { polling_min: 10, push_intervals: 3, toscana_cycles: 3 },
+  voltage: { high_v: 250, low_v: 207, window_min: 10, hysteresis_v: 2 },
   inverter_normal_states: [0x0200, 0xa000],
   disk_free_pct: 15,
 } satisfies AlertsConfig;
@@ -23,6 +24,8 @@ function setup(drivers: Driver[] = []) {
         { code: 'grid_power', name: 'g', kind: 'gauge', agg: 'avg' },
         { code: 'house_power', name: 'h', kind: 'gauge', agg: 'avg' },
         { code: 'string_deviation', name: 's', kind: 'gauge', agg: 'avg' },
+        { code: 'inverter_voltage', name: 'vi', kind: 'gauge', agg: 'avg' },
+        { code: 'grid_voltage', name: 'vg', kind: 'gauge', agg: 'avg' },
         { code: 'alarm_1', name: 'a', kind: 'state', agg: 'none' },
         { code: 'inverter_status', name: 'st', kind: 'state', agg: 'none' },
       ],
@@ -128,5 +131,58 @@ describe('alert offline', () => {
     status = { lastSuccess: Date.now(), lastError: null, offlineAfterMs: 600_000 };
     engine.checkOffline();
     expect(sent[1]).toContain('di nuovo online');
+  });
+});
+
+describe('alert tensione', () => {
+  const min = 60_000;
+
+  it("alta: scatta sulla media di 10 min all'inverter, rientra sotto soglia − isteresi", () => {
+    const { store, engine, sent } = setup();
+    const t0 = Date.now();
+    // 9 minuti a 252 V: la finestra non è ancora piena.
+    for (let i = 0; i < 9; i++) store.record('inv.inverter_voltage', t0 + i * min, 252);
+    expect(sent).toHaveLength(0);
+    store.record('inv.inverter_voltage', t0 + 9 * min, 252);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('252.0 V');
+    expect(engine.active().map((a) => a.id)).toContain('voltage_high');
+    // La tensione al contatore non conta per l'alta.
+    store.record('inv.grid_voltage', t0 + 9 * min, 260);
+    expect(sent).toHaveLength(1);
+    // Scende a 247 V: la media passa sotto 248 V solo dopo alcuni minuti.
+    let i = 10;
+    while (sent.length === 1 && i < 30) store.record('inv.inverter_voltage', t0 + i++ * min, 247);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toContain('rientrata');
+    expect(engine.active().map((a) => a.id)).not.toContain('voltage_high');
+  });
+
+  it('un picco breve non basta', () => {
+    const { store, sent } = setup();
+    const t0 = Date.now();
+    for (let i = 0; i < 20; i++) store.record('inv.inverter_voltage', t0 + i * min, i === 12 ? 262 : 240);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('bassa: usa la tensione al contatore e ignora gli 0 V dello standby', () => {
+    const { store, engine, sent } = setup();
+    const t0 = Date.now();
+    for (let i = 0; i < 10; i++) {
+      store.record('inv.inverter_voltage', t0 + i * min, 0);
+      store.record('inv.grid_voltage', t0 + i * min, 204);
+    }
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('bassa');
+    expect(sent[0]).toContain('204.0 V');
+    expect(engine.active().map((a) => a.id)).toEqual(['voltage_low']);
+  });
+
+  it('un buco nei campioni azzera la media', () => {
+    const { store, sent } = setup();
+    const t0 = Date.now();
+    for (let i = 0; i < 5; i++) store.record('inv.inverter_voltage', t0 + i * min, 255);
+    for (let i = 12; i < 17; i++) store.record('inv.inverter_voltage', t0 + i * min, 255);
+    expect(sent).toHaveLength(0);
   });
 });

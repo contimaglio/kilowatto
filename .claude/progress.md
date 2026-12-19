@@ -32,7 +32,8 @@
 
 ## TODO esterni (a carico dell'utente)
 - [x] Semantica di 32114/32106: uscita AC (variante B), verificata sui dati del Pi del 2026-12-19; `yield_includes_battery: true`
-- [ ] Sul Pi: deploy del flag (git pull + up -d --build)
+- [x] Refoss letto ogni 10 s (richiesta utente)
+- [ ] Sul Pi: deploy del flag variante B e del Refoss a 10 s (git pull + up -d --build)
 - [ ] Verificare il significato di CUM00 (default: pioggia dell'ultimo intervallo da 15 min; il driver controlla la coerenza con CUM01)
 - [x] H&T: External power supply attivato (2026-12-18)
 - [ ] H&T: verificare in /settings che `external_power` valga 1
@@ -80,3 +81,16 @@ Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugat
 - [x] svelte-check, build, screenshot desktop chiaro/scuro e telefono
 - [x] Desktop (≥1200 px): tre colonne alla stessa altezza (stretch; diagramma centrato, riquadri dei carichi allungati, pannello Ambiente allungato); tolti il titolo "Carichi" e le scritte sotto i gauge (in carica / immissione); restano solo gli avvisi di soglia
 - [x] Commit e push (ok dell'utente)
+
+## Intestazione su una riga (2026-12-19)
+- [x] Da 900 px: titolo, sezioni e azioni sulla stessa riga (circa 45 px in meno); sotto i 900 px le sezioni restano sulla seconda riga; screenshot a 1440, 1000 e 390 px
+- [x] Commit e push dopo l'ok dell'utente (insieme al Refoss a 10 s)
+
+## Tensione: registro 32069 e alert di tensione alta/bassa (2026-12-19)
+- [x] Registro 32069 (tensione di fase all'inverter, U16 gain 10) nel gruppo 1 min
+- [x] Config `alerts.voltage` (high_v 250, low_v 207, window_min 10, hysteresis_v 2)
+- [x] AlertEngine: media mobile 10 min; alta sulla tensione dell'inverter, bassa su quella del contatore (37101); notifica all'ingresso e al rientro, alert attivo nell'interfaccia
+- [x] Test (registri + alert), typecheck
+- [x] devices.yaml, specs, decisions
+- [ ] Sul Pi: git pull, up --build; controllare che 32069 dia un valore plausibile (vicino al 37101)
+- [x] Commit e push dopo l'ok dell'utente

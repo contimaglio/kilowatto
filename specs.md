@@ -68,7 +68,8 @@ Mappa dei registri. I valori di esempio vengono dal test di lettura; tipi e gain
 | 32019 | Corrente stringa PV2 | I16 | 100 | A | 0.08 | 1 min |
 | 32114 | Energia prodotta oggi | U32 | 100 | kWh | 2.20 | 1 min |
 | 32087 | Temperatura interna | I16 | 10 | °C | 30.6 | 1 min |
-| 37101 | Tensione di rete | I32 | 10 | V | 230.0 | 1 min |
+| 32069 | Tensione di fase ai morsetti dell'inverter | U16 | 10 | V | — | 1 min |
+| 37101 | Tensione di rete (contatore) | I32 | 10 | V | 230.0 | 1 min |
 | 37760 | SOC batteria | U16 | 10 | % | 5.0 | 1 min |
 | 37784 | Energia caricata oggi | U32 | 100 | kWh | 0.99 | 5 min |
 | 37786 | Energia scaricata oggi | U32 | 100 | kWh | 0.91 | 5 min |
@@ -107,7 +108,7 @@ Non si acquisiscono:
 
 ### 3.2b Refoss EM06P
 
-- `GET http://<ip>/rpc/Refoss.Status.Get` ogni **1 minuto**: risposta JSON semplice, senza WebSocket (verificato sul dispositivo il 2026-12-19). La libreria ufficiale `aiorefoss` usa invece un WebSocket su `/rpc`.
+- `GET http://<ip>/rpc/Refoss.Status.Get` ogni **10 secondi** (come l'inverter, per vedere i picchi brevi; era 1 minuto fino al 2026-12-19): risposta JSON semplice, senza WebSocket (verificato sul dispositivo il 2026-12-19). La libreria ufficiale `aiorefoss` usa invece un WebSocket su `/rpc`.
 - Canali `em:1`…`em:6` = pinze **A1, B1, C1, A2, B2, C2**. In `devices.yaml` si indica l'etichetta (`channel: C1`).
 - Per ogni canale: `power` (W, gauge; `invert: true` se la pinza è montata al contrario), `voltage`, `current`, `pf`, e contatori `day_/week_/month_/year_energy` in kWh (risoluzione 1 Wh).
 - **Il firmware non espone un contatore totale.** Come contatore si usa `year_energy`: a capodanno riparte da zero, e la validazione (§3.5) accetta il reset come ripartenza. Si perde al massimo l'energia di un intervallo di lettura.
@@ -458,6 +459,8 @@ Bot Telegram con token e chat id in `.env`. Ogni regola ha soglia, isteresi e co
 | Dispositivo offline | inverter o Shelly EM senza dati per 10 min; H&T senza report per 30 min; Regione Toscana: 3 cicli consecutivi falliti | notifica alla caduta e al ritorno |
 | Backup fallito | esito negativo del job | notifica |
 | Spazio disco | meno del 15 % libero | una notifica al giorno al massimo |
+| Tensione alta | media su 10 min della tensione all'inverter (32069) > 250 V | notifica all'ingresso e al rientro (sotto 248 V); la protezione 59.S1 della CEI 0-21 stacca l'inverter oltre 253 V di media su 10 min |
+| Tensione bassa | media su 10 min della tensione al contatore (37101) < 207 V (230 V − 10 %) | notifica all'ingresso e al rientro (sopra 209 V) |
 
 Non c'è un alert sul SOC basso: la batteria arriva al minimo (5 %) ogni notte, quindi scatterebbe sempre.
 

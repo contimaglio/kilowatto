@@ -19,7 +19,7 @@ devices:
     driver: refoss-em06p
     name: Refoss EM06P
     host: ${REFOSS_HOST}
-    interval_sec: 60
+    interval_sec: 10   # come l'inverter: si vedono i picchi brevi e "Non misurato" resta allineato
     # channel = etichetta della pinza sul dispositivo; invert: true se la pinza è montata al contrario.
     channels:
       - channel: C1
@@ -89,4 +89,11 @@ alerts:
     polling_min: 10      # inverter e Shelly EM
     push_intervals: 3    # H&T: 3 × expected_interval_min = 30 min
     toscana_cycles: 3
+  voltage:
+    # Media mobile su window_min minuti. Alta = tensione all'inverter (32069): oltre 253 V di media
+    # su 10 min l'inverter si stacca (CEI 0-21). Bassa = tensione al contatore (37101), 230 V − 10 %.
+    high_v: 250
+    low_v: 207
+    window_min: 10
+    hysteresis_v: 2
   disk_free_pct: 15

@@ -14,6 +14,18 @@ import type { Notifier } from './telegram.js';
 
 const log = createLogger('alerts');
 const fmtW = (w: number) => `${Math.round(w).toLocaleString('it-IT')} W`;
+const fmtV = (v: number) => `${v.toFixed(1)} V`;
+
+/** Sotto questo valore la lettura non è una tensione di rete (es. inverter in standby che riporta 0). */
+const MIN_PLAUSIBLE_V = 100;
+
+type VoltageDir = 'high' | 'low';
+
+interface VoltageState {
+  samples: Array<{ t: number; v: number }>;
+  activeSince: number | null;
+  avg: number | null;
+}
 
 interface GridState {
   below: number;
@@ -39,6 +51,10 @@ export class AlertEngine {
   private stringsAlertDay: string | null = null;
   private stringsActiveSince: number | null = null;
   private offline = new Map<string, number>();
+  private voltage: Record<VoltageDir, VoltageState> = {
+    high: { samples: [], activeSince: null, avg: null },
+    low: { samples: [], activeSince: null, avg: null },
+  };
   private backupFailure: ActiveAlert | null = null;
   private diskLow: ActiveAlert | null = null;
   private diskAlertDay: string | null = null;
@@ -87,6 +103,10 @@ export class AlertEngine {
     if (status !== undefined && !this.cfg.inverter_normal_states.includes(status)) {
       out.push({ id: 'inverter_status', since: 0, message: `Stato inverter anomalo: ${this.label('inverter_status')}` });
     }
+    const vh = this.voltage.high;
+    if (vh.activeSince) out.push({ id: 'voltage_high', since: vh.activeSince, message: `Tensione alta all'inverter (${fmtV(vh.avg ?? 0)})` });
+    const vl = this.voltage.low;
+    if (vl.activeSince) out.push({ id: 'voltage_low', since: vl.activeSince, message: `Tensione di rete bassa (${fmtV(vl.avg ?? 0)})` });
     if (this.stringsActiveSince) out.push({ id: 'strings', since: this.stringsActiveSince, message: 'Stringhe sbilanciate' });
     for (const [code, since] of this.offline) {
       const d = this.drivers.find((x) => x.code === code);
@@ -116,6 +136,8 @@ export class AlertEngine {
     else if (code.startsWith('alarm_')) this.onAlarm(code, e.v, e.label);
     else if (code === 'inverter_status') this.onStatus(e.v, e.label);
     else if (code === 'string_deviation') this.onStrings(e.t, e.v);
+    else if (code === 'inverter_voltage') this.onVoltage('high', e.t, e.v);
+    else if (code === 'grid_voltage') this.onVoltage('low', e.t, e.v);
   }
 
   private loadsText(): string {
@@ -201,6 +223,42 @@ export class AlertEngine {
         this.stringsAlertDay = day;
         this.notify(`⚡ Stringhe sbilanciate: scostamento ${deviationPct.toFixed(1)} % da oltre ${c.duration_min} min (soglia ${c.deviation_pct} %). Possibile ombra, sporcizia o guasto.`);
       }
+    }
+  }
+
+  /**
+   * Tensione fuori dai limiti sulla media mobile di `window_min` minuti. Alta: tensione
+   * all'inverter; bassa: tensione al contatore. Una notifica all'ingresso e una al rientro
+   * (con isteresi), nessun promemoria: la media su 10 min cambia lentamente.
+   */
+  private onVoltage(dir: VoltageDir, t: number, v: number): void {
+    if (v < MIN_PLAUSIBLE_V) return;
+    const c = this.cfg.voltage;
+    const st = this.voltage[dir];
+    const windowMs = c.window_min * 60_000;
+    // Buco nei campioni (inverter offline o riavvio): la media ricomincia da capo.
+    const last = st.samples[st.samples.length - 1];
+    if (last && t - last.t > 5 * 60_000) st.samples = [];
+    st.samples.push({ t, v });
+    st.samples = st.samples.filter((s) => s.t > t - windowMs);
+    // Media valida solo se copre quasi tutta la finestra (campioni al minuto: 10 campioni = 9 min).
+    if (t - st.samples[0]!.t < windowMs - 90_000) return;
+    const avg = st.samples.reduce((sum, s) => sum + s.v, 0) / st.samples.length;
+    st.avg = avg;
+
+    const outside = dir === 'high' ? avg > c.high_v : avg < c.low_v;
+    const back = dir === 'high' ? avg < c.high_v - c.hysteresis_v : avg > c.low_v + c.hysteresis_v;
+    const mins = `${c.window_min} min`;
+    if (!st.activeSince && outside) {
+      st.activeSince = t;
+      this.notify(
+        dir === 'high'
+          ? `⚡ Tensione alta all'inverter: ${fmtV(avg)} di media negli ultimi ${mins} (soglia ${fmtV(c.high_v)}). Oltre 253 V di media l'inverter si stacca dalla rete (CEI 0-21).`
+          : `⚡ Tensione di rete bassa: ${fmtV(avg)} di media negli ultimi ${mins} al contatore (soglia ${fmtV(c.low_v)}). Se si ripete, segnalalo al distributore.`,
+      );
+    } else if (st.activeSince && back) {
+      st.activeSince = null;
+      this.notify(`✅ Tensione ${dir === 'high' ? "all'inverter" : 'di rete'} rientrata: ${fmtV(avg)} di media negli ultimi ${mins}.`);
     }
   }
 

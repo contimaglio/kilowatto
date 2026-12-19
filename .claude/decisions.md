@@ -96,3 +96,12 @@ Formato: decisione, poi motivazione.
 - Richiesti dall'utente anche se duplicano il diagramma. Il fondo scala del prelievo è la soglia configurata (`gridImportThresholdW`, 3,5 kW), così gauge, banner e alert usano lo stesso numero; tacca all'85 % = inizio dell'avviso. FV a 6 kW (potenza nominale dell'inverter, costante nel codice).
 - Durante l'immissione il gauge del prelievo resta a 0 e il sottotitolo mostra "immissione X kW".
 - "Oggi finora" diventa il Sankey di oggi: i quattro totali erano già nodi del diagramma; autoconsumo e autosufficienza vanno nel sottotitolo.
+
+## Refoss a 10 secondi (2026-12-19)
+- Richiesta dell'utente: la potenza del Refoss è istantanea, e a 60 s i carichi brevi sfuggivano. Ora viene letto ogni 10 s, allineato all'inverter, così anche "Non misurato" (casa − carichi) usa letture dello stesso istante. Costo: circa 6 volte più righe grezze per 12 metriche, pochi MB al mese dopo la compressione. Lo Shelly EM resta a 60 s.
+
+## Tensione: registro 32069 e alert alta/bassa (2026-12-19)
+- Aggiunto il 32069 (tensione di fase all'inverter). Il 37101 è letto dal contatore al punto di consegna: durante l'immissione l'inverter vede una tensione più alta per la caduta sul cavo, ed è su quella che scatta la protezione di massima tensione. min 0 sulla metrica perché in standby il registro può valere 0; l'alert ignora i valori sotto 100 V.
+- Alert sulla media mobile di 10 min, come la 59.S1 della CEI 0-21 (253 V su 10 min): i picchi di un minuto non contano. Soglia alta 250 V (avviso prima del distacco), bassa 207 V (EN 50160, 230 V − 10 %), isteresi 2 V, nessun promemoria.
+- Alta sulla tensione all'inverter, bassa su quella al contatore: per la bassa conta il punto di consegna (responsabilità del distributore), e la tensione al contatore c'è anche con l'inverter spento.
+- La bassa è stata aggiunta su domanda dell'utente: è più rara con il FV, ma segnala linee deboli o un neutro difettoso e protegge pompa di calore e motori.

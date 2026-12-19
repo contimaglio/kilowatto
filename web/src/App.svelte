@@ -42,17 +42,15 @@
     <a class="brand" href="#/ora">
       <span class="logo"><Icon name="bolt" size={18} strokeWidth={2.2} /></span>kilowatto
     </a>
-    <div class="actions">
-      <ThemeSwitch />
-      <SystemStatus />
-    </div>
-  </div>
-  <div class="nav-wrap">
     <nav aria-label="Sezioni">
       {#each ROUTES as r (r.id)}
         <a href={`#/${r.id}`} aria-current={route.id === r.id ? 'page' : undefined}>{r.label}</a>
       {/each}
     </nav>
+    <div class="actions">
+      <ThemeSwitch />
+      <SystemStatus />
+    </div>
   </div>
 </header>
 
@@ -80,16 +78,33 @@
     -webkit-backdrop-filter: saturate(180%) blur(14px);
     border-bottom: 1px solid var(--ring);
   }
+  /* Telefono: titolo e azioni sulla prima riga, sezioni sotto. Da 900 px: tutto su una riga. */
   .bar {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'brand . actions' 'nav nav nav';
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 10px 12px;
     max-width: 1280px;
     margin: 0 auto;
-    padding: 12px 16px 6px;
+    padding: 12px 16px 10px;
+  }
+  @media (min-width: 900px) {
+    .bar {
+      grid-template-areas: 'brand nav actions';
+      gap: 20px;
+      padding: 10px 16px;
+    }
+  }
+  .brand {
+    grid-area: brand;
+  }
+  nav {
+    grid-area: nav;
+    justify-self: start;
   }
   .actions {
+    grid-area: actions;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -113,11 +128,6 @@
     color: #fff;
     background: linear-gradient(135deg, var(--c-pv), var(--c-grid));
     box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--c-grid) 60%, transparent);
-  }
-  .nav-wrap {
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 4px 16px 10px;
   }
   nav {
     display: inline-flex;

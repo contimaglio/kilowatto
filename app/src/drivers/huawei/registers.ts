@@ -72,7 +72,10 @@ export const REGISTERS: RegisterDef[] = [
   { address: 32019, type: 'I16', gain: 100, group: 'minute', metric: { code: 'pv2_current', name: 'Corrente stringa PV2', unit: 'A', kind: 'gauge', agg: 'avg', min: -1, max: 25 } },
   { address: 32114, type: 'U32', gain: 100, group: 'minute', metric: kWhCounter('daily_yield', 'Energia prodotta oggi', 9, true) },
   { address: 32087, type: 'I16', gain: 10, group: 'minute', metric: { code: 'inverter_temp', name: 'Temperatura interna inverter', unit: '°C', kind: 'gauge', agg: 'avg', min: -40, max: 120 } },
-  { address: 37101, type: 'I32', gain: 10, group: 'minute', metric: { code: 'grid_voltage', name: 'Tensione di rete', unit: 'V', kind: 'gauge', agg: 'avg', min: 100, max: 300 } },
+  // Tensione ai morsetti dell'inverter: durante l'immissione è più alta di quella al contatore (37101),
+  // ed è quella che fa scattare la protezione di massima tensione (CEI 0-21). min 0: in standby può valere 0.
+  { address: 32069, type: 'U16', gain: 10, group: 'minute', metric: { code: 'inverter_voltage', name: 'Tensione all\'inverter', unit: 'V', kind: 'gauge', agg: 'avg', min: 0, max: 300 } },
+  { address: 37101, type: 'I32', gain: 10, group: 'minute', metric: { code: 'grid_voltage', name: 'Tensione di rete (contatore)', unit: 'V', kind: 'gauge', agg: 'avg', min: 100, max: 300 } },
   { address: 37760, type: 'U16', gain: 10, group: 'minute', metric: { code: 'soc', name: 'Stato di carica batteria', unit: '%', kind: 'gauge', agg: 'avg', min: 0, max: 100 } },
   { address: 32089, type: 'U16', gain: 1, group: 'minute', metric: state('inverter_status', 'Stato inverter') },
   { address: 32008, type: 'U16', gain: 1, group: 'minute', metric: state('alarm_1', 'Allarmi 1') },

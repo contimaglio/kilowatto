@@ -136,6 +136,7 @@ describe('HuaweiDriver', () => {
     grid_import: { threshold_w: 3500, release_w: 3300, consecutive: 2, repeat_min: 5, release_sec: 60 },
     strings: { min_pv_w: 500, deviation_pct: 10, duration_min: 15 },
     offline: { polling_min: 10, push_intervals: 3, toscana_cycles: 3 },
+    voltage: { high_v: 250, low_v: 207, window_min: 10, hysteresis_v: 2 },
     inverter_normal_states: [0x0200],
     disk_free_pct: 15,
   } satisfies AlertsConfig;

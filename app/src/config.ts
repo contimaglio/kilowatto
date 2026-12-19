@@ -116,6 +116,19 @@ const alertsSchema = z.object({
       toscana_cycles: intLike.default(3),
     })
     .prefault({}),
+  /**
+   * Tensione fuori dai limiti, sulla media mobile (come la protezione 59.S1 della CEI 0-21, che
+   * stacca l'inverter oltre 253 V di media su 10 min). Alta: tensione all'inverter (32069);
+   * bassa: tensione al contatore (37101). 207 V = 230 V − 10 % (EN 50160).
+   */
+  voltage: z
+    .object({
+      high_v: numLike.default(250),
+      low_v: numLike.default(207),
+      window_min: numLike.positive().default(10),
+      hysteresis_v: numLike.min(0).default(2),
+    })
+    .prefault({}),
   inverter_normal_states: z.array(intLike).default(DEFAULT_NORMAL_STATES),
   disk_free_pct: numLike.default(15),
 });
