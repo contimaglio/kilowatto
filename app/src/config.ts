@@ -39,6 +39,8 @@ const shellyEmDevice = z.object({
   host: z.string().min(1),
   interval_sec: intLike.min(5).default(60),
   timeout_ms: intLike.default(5000),
+  /** Negativi fino a questo valore (W) sono rumore e diventano 0; quelli più grandi restano (pinza al contrario?). */
+  noise_floor_w: numLike.min(0).default(10),
   channels: z.array(shellyEmChannel).min(1),
 });
 
@@ -60,6 +62,8 @@ const refossEm06pDevice = z.object({
   host: z.string().min(1),
   interval_sec: intLike.min(5).default(60),
   timeout_ms: intLike.default(5000),
+  /** Negativi fino a questo valore (W) sono rumore e diventano 0; quelli più grandi restano (pinza al contrario?). */
+  noise_floor_w: numLike.min(0).default(10),
   channels: z.array(refossChannel).min(1).max(6),
 });
 

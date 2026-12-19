@@ -97,6 +97,7 @@ describe('ShellyEmDriver', () => {
     host: '192.168.77.50',
     interval_sec: 60,
     timeout_ms: 1000,
+    noise_floor_w: 10,
     channels: [
       { index: 0, code: 'washer', name: 'Lavatrice', voltage: true },
       { index: 1, code: 'heatpump', name: 'Pompa di calore', voltage: false },
@@ -121,6 +122,17 @@ describe('ShellyEmDriver', () => {
     expect(store.getLive('shelly-em.voltage')?.v).toBe(231.2);
     expect(d.status().lastSuccess).not.toBeNull();
     expect(d.powerMetricKeys()).toEqual(['shelly-em.washer_power', 'shelly-em.heatpump_power']);
+  });
+
+  it('azzera i negativi piccoli della potenza', async () => {
+    const tmp = new ShellyEmDriver(cfg, memoryStore([]), alerts);
+    const store = memoryStore([tmp.registration()]);
+    const d = new ShellyEmDriver(cfg, store, alerts, vi.fn().mockResolvedValue({
+      emeters: [{ power: -5, total: 1, is_valid: true }, { power: -40, total: 1, is_valid: true }],
+    }));
+    await d.poll(Date.now());
+    expect(store.getLive('shelly-em.washer_power')?.v).toBe(0);
+    expect(store.getLive('shelly-em.heatpump_power')?.v).toBe(-40);
   });
 
   it('scarta i canali con is_valid = false e registra l\'errore di rete', async () => {
@@ -172,6 +184,7 @@ describe('RefossEm06pDriver', () => {
     host: '192.168.77.94',
     interval_sec: 60,
     timeout_ms: 1000,
+    noise_floor_w: 10,
     channels: [
       { channel: 'C1', code: 'heatpump', name: 'Pompa di calore', invert: false },
       { channel: 'B2', code: 'induction', name: 'Piano induzione', invert: true },
@@ -210,6 +223,19 @@ describe('RefossEm06pDriver', () => {
     await d.poll(t0);
     await d.poll(t0 + 60_000);
     expect(store.getLive('refoss.heatpump_energy')?.v).toBe(0.004);
+  });
+
+  it('azzera i negativi piccoli (rumore), lascia quelli grandi (pinza al contrario)', async () => {
+    const fetcher = vi.fn().mockResolvedValue({
+      'em:3': { power: -4.8, year_energy: 1 },
+      'em:5': { power: 2.5, year_energy: 1 }, // invertito: −2,5 W
+      'em:6': { power: -320, year_energy: 1 },
+    });
+    const { store, d } = make(fetcher);
+    await d.poll(Date.now());
+    expect(store.getLive('refoss.heatpump_power')?.v).toBe(0);
+    expect(store.getLive('refoss.induction_power')?.v).toBe(0);
+    expect(store.getLive('refoss.fridge_power')?.v).toBe(-320);
   });
 
   it('segnala una risposta senza canali e gli errori di rete', async () => {

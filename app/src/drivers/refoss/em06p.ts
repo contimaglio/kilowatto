@@ -15,7 +15,7 @@ import { createLogger } from '../../logger.js';
 import { metricKey, type MetricDef } from '../../metrics.js';
 import type { Store } from '../../store.js';
 import { defaultFetcher, type Fetcher } from '../shelly/em.js';
-import type { Driver, DriverStatus } from '../types.js';
+import { clampLoadNoise, type Driver, type DriverStatus } from '../types.js';
 
 interface EmChannelStatus {
   power?: number;
@@ -124,7 +124,8 @@ export class RefossEm06pDriver implements Driver {
       }
       found++;
       if (typeof em.power === 'number') {
-        this.store.record(metricKey(this.code, `${ch.code}_power`), t, ch.invert ? -em.power : em.power);
+        const power = ch.invert ? -em.power : em.power;
+        this.store.record(metricKey(this.code, `${ch.code}_power`), t, clampLoadNoise(power, this.cfg.noise_floor_w));
       }
       if (typeof em.year_energy === 'number') {
         this.store.record(metricKey(this.code, `${ch.code}_energy`), t, em.year_energy);

@@ -8,7 +8,7 @@ import type { DeviceRegistration } from '../../db/registry.js';
 import { createLogger } from '../../logger.js';
 import { metricKey, type MetricDef } from '../../metrics.js';
 import type { Store } from '../../store.js';
-import type { Driver, DriverStatus } from '../types.js';
+import { clampLoadNoise, type Driver, type DriverStatus } from '../types.js';
 
 interface EmeterStatus {
   power?: number;
@@ -125,7 +125,9 @@ export class ShellyEmDriver implements Driver {
         this.log.warnThrottled(`invalid:${ch.index}`, `canale ${ch.index}: lettura non valida (is_valid=false)`);
         continue;
       }
-      if (typeof em.power === 'number') this.store.record(metricKey(this.code, `${ch.code}_power`), t, em.power);
+      if (typeof em.power === 'number') {
+        this.store.record(metricKey(this.code, `${ch.code}_power`), t, clampLoadNoise(em.power, this.cfg.noise_floor_w));
+      }
       if (typeof em.total === 'number') {
         this.store.record(metricKey(this.code, `${ch.code}_energy`), t, Math.round(em.total) / 1000);
       }

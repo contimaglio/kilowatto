@@ -91,7 +91,7 @@ Non si acquisiscono:
 
 ### 3.2 Shelly EM Gen1
 
-- `GET http://<ip>/status` ogni **1 minuto**.
+- `GET http://<ip>/status` ogni **10 secondi** (come inverter e Refoss; era 1 minuto fino al 2026-12-19).
 - Per ogni canale `emeters[i]`:
 
   | Campo | Unità | Tipo di metrica |
@@ -111,6 +111,7 @@ Non si acquisiscono:
 - `GET http://<ip>/rpc/Refoss.Status.Get` ogni **10 secondi** (come l'inverter, per vedere i picchi brevi; era 1 minuto fino al 2026-12-19): risposta JSON semplice, senza WebSocket (verificato sul dispositivo il 2026-12-19). La libreria ufficiale `aiorefoss` usa invece un WebSocket su `/rpc`.
 - Canali `em:1`…`em:6` = pinze **A1, B1, C1, A2, B2, C2**. In `devices.yaml` si indica l'etichetta (`channel: C1`).
 - Per ogni canale: `power` (W, gauge; `invert: true` se la pinza è montata al contrario), `voltage`, `current`, `pf`, e contatori `day_/week_/month_/year_energy` in kWh (risoluzione 1 Wh).
+- **Rumore a riposo** (vale anche per lo Shelly EM): i carichi puri non possono avere potenza negativa, ma a riposo le letture arrivano fino a circa −5 W. Le potenze tra −`noise_floor_w` (default 10 W) e 0 diventano 0. Quelle più negative restano com'erano: di solito vuol dire pinza montata al contrario. I kWh non cambiano, perché vengono dai contatori.
 - **Il firmware non espone un contatore totale.** Come contatore si usa `year_energy`: a capodanno riparte da zero, e la validazione (§3.5) accetta il reset come ripartenza. Si perde al massimo l'energia di un intervallo di lettura.
 - Autenticazione locale (`auth_en`, SHA-256 digest dentro il JSON-RPC): non gestita, va lasciata disattivata.
 - Mappatura dei canali:

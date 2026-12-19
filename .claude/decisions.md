@@ -105,3 +105,11 @@ Formato: decisione, poi motivazione.
 - Alert sulla media mobile di 10 min, come la 59.S1 della CEI 0-21 (253 V su 10 min): i picchi di un minuto non contano. Soglia alta 250 V (avviso prima del distacco), bassa 207 V (EN 50160, 230 V − 10 %), isteresi 2 V, nessun promemoria.
 - Alta sulla tensione all'inverter, bassa su quella al contatore: per la bassa conta il punto di consegna (responsabilità del distributore), e la tensione al contatore c'è anche con l'inverter spento.
 - La bassa è stata aggiunta su domanda dell'utente: è più rara con il FV, ma segnala linee deboli o un neutro difettoso e protegge pompa di calore e motori.
+
+## Shelly EM a 10 secondi (2026-12-19)
+- Richiesta dell'utente, per lo stesso motivo del Refoss: forno e lavatrice ora hanno la stessa cadenza degli altri carichi, e "Non misurato" usa letture dello stesso istante. Il Gen1 regge senza problemi un GET /status ogni 10 s. Cambia solo `interval_sec` in devices.yaml (default del driver resta 60).
+
+## Negativi piccoli azzerati (2026-12-19)
+- Refoss e Shelly EM: una potenza tra −`noise_floor_w` (default 10 W, per dispositivo) e 0 diventa 0 già in acquisizione, così DB, grafici e alert vedono lo stesso valore. Motivo: sono carichi puri e il verso delle pinze è giusto; a riposo il rumore arriva a −5 W (es. induzione −2,5 W).
+- Sotto −10 W il valore resta com'è: un negativo grande vuol dire pinza al contrario, e azzerarlo nasconderebbe l'errore.
+- Effetto collaterale accettato: la media della potenza a riposo sale di 1–2 W ("Non misurato" scende di altrettanto). I kWh non cambiano perché vengono dai contatori. I dati già salvati non vengono toccati.

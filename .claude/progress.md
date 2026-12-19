@@ -57,7 +57,7 @@ Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugat
 - [x] Driver `refoss-em06p` (channel A1..C2, invert) + test con la risposta reale; Refoss prima dello Shelly EM in devices.yaml
 - [x] Icone oven/fridge/bulb/more; 8 colori dei carichi (validati) + grigio per "Non misurato"; verifica via API con il mock (browser non disponibile)
 - [x] "Altro" = casa − somma di tutti i canali (automatico: submeterKeys); README/specs aggiornati
-- [ ] Sul Pi: REFOSS_HOST in .env, git pull, up --build; verificare il segno della potenza dell'induzione (em:5 a riposo −2,5 W)
+- [ ] Sul Pi: REFOSS_HOST in .env, git pull, up --build; verificare il segno della potenza dell'induzione (em:5 a riposo −2,5 W: rumore, ora azzerato)
 
 ## Grafico al tocco di un dato (2026-12-18)
 - [x] Store `lib/drill.svelte.ts` + `MetricDialog.svelte` (dialog, intervalli 6h/24h/7g/30g/1 anno, un grafico per unità, min/media/max o totale)
@@ -94,3 +94,7 @@ Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugat
 - [x] devices.yaml, specs, decisions
 - [ ] Sul Pi: git pull, up --build; controllare che 32069 dia un valore plausibile (vicino al 37101)
 - [x] Commit e push dopo l'ok dell'utente
+
+## Shelly EM a 10 secondi (2026-12-19)
+- [x] `interval_sec: 10` in devices.yaml, specs §3.2, decisions
+- [x] Azzeramento dei negativi piccoli (noise_floor_w, default 10 W) nei driver Refoss e Shelly EM + test, poi commit e push

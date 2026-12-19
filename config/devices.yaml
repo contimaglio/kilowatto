@@ -20,6 +20,7 @@ devices:
     name: Refoss EM06P
     host: ${REFOSS_HOST}
     interval_sec: 10   # come l'inverter: si vedono i picchi brevi e "Non misurato" resta allineato
+    # noise_floor_w: 10  # potenze tra −10 e 0 W = rumore → 0; più negative restano (pinza al contrario?)
     # channel = etichetta della pinza sul dispositivo; invert: true se la pinza è montata al contrario.
     channels:
       - channel: C1
@@ -45,7 +46,8 @@ devices:
     driver: shelly-gen1-em
     name: Shelly EM
     host: ${SHELLY_EM_HOST}
-    interval_sec: 60
+    interval_sec: 10   # come inverter e Refoss
+    # noise_floor_w: 10  # come sopra
     # Conta solo `index` per il canale fisico (0 = canale 1 nell'app Shelly).
     channels:
       - index: 1
