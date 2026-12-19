@@ -41,14 +41,21 @@
 - [ ] Autorizzare rclone su Google Drive (OAuth)
 - [ ] Acquistare l'SSD e migrare il sistema
 
-## Refoss EM06P (acquistato il 2026-12-18, non ancora installato)
-Serve ad acquisire i carichi mancanti (boiler, induzione, prese...). In attesa dall'utente: IP fisso, mappa canali → circuiti, se lo Shelly EM resta, se l'autenticazione locale è attiva.
+## Refoss EM06P (installato il 2026-12-19)
+Mappa canali dall'utente: A1 prese, B1 luci, C1 pompa di calore, A2 boiler, B2 piano induzione, C2 (scritto "C3") frigo+lavastoviglie.
+Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugatrice.
 - Già noto (integrazione HA `refoss/refoss_rpc`): JSON-RPC 2.0 su HTTP; canali `em:1..6` con `power` (W), `voltage`, `current`, `pf`, `total_energy` / `total_ret_energy` (kWh, non si azzerano), contatori giorno/settimana/mese (si azzerano); auth facoltativa con utente `admin` + password (Digest, forse SHA-256).
-- Da verificare sul dispositivo: endpoint, nomi dei metodi RPC, forma della risposta, segno della potenza.
-- [ ] Interrogare il dispositivo in sola lettura (info + stato canali)
-- [ ] Driver `refoss-em06p` configurabile da devices.yaml (+ test con risposte reali)
-- [ ] Canali in Consumi, "Altro" ricalcolato; canali che misurano linee già coperte esclusi dalla somma
-
+- [x] Shelly EM: index 0 = forno (`oven`), index 1 = lavatrice (heatpump passa al Refoss)
+- [x] API dal sorgente di `Refoss/aiorefoss`:
+  - `GET /rpc/Refoss.DeviceInfo.Get` in HTTP semplice, con il campo `auth_en`.
+  - Il resto passa via WebSocket su `/rpc` con frame `{id, method, src, params?, auth?}`: `Refoss.Status.Get` (contiene `em:1..6`), `Refoss.Config.Get`, notifiche `NotifyStatus`.
+  - Auth: errore 401 con `{realm, nonce, nc}` nel campo `error.message`. Si risponde con un oggetto `auth` nel JSON (`realm, username=admin, nonce, cnonce, response, algorithm=SHA-256`), dove response = sha256(ha1:nonce:nc:cnonce:auth:sha256("dummy_method:dummy_uri")) e ha1 = sha256(admin:realm:password).
+  - Da provare: `GET /rpc/Refoss.Status.Get` in HTTP semplice (se funziona niente WebSocket), segno della potenza, ordine em:N ↔ A1..C2.
+- [x] IP 192.168.77.94, auth_en=false, fw 2.1.13. `GET /rpc/Refoss.Status.Get` funziona in HTTP semplice. Nomi nella configurazione del dispositivo: em:1..6 = A1,B1,C1,A2,B2,C2 (Prese, Luci, PdC, Boiler, Induzione, Frigo+Lavastoviglie). Nessun `total_energy`: si usa `year_energy`. AP del dispositivo aperto (da far disattivare all'utente).
+- [x] Driver `refoss-em06p` (channel A1..C2, invert) + test con la risposta reale; Refoss prima dello Shelly EM in devices.yaml
+- [x] Icone oven/fridge/bulb/more; 8 colori dei carichi (validati) + grigio per "Non misurato"; verifica via API con il mock (browser non disponibile)
+- [x] "Altro" = casa − somma di tutti i canali (automatico: submeterKeys); README/specs aggiornati
+- [ ] Sul Pi: REFOSS_HOST in .env, git pull, up --build; verificare il segno della potenza dell'induzione (em:5 a riposo −2,5 W)
 
 ## Grafico al tocco di un dato (2026-12-18)
 - [x] Store `lib/drill.svelte.ts` + `MetricDialog.svelte` (dialog, intervalli 6h/24h/7g/30g/1 anno, un grafico per unità, min/media/max o totale)

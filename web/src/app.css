@@ -21,6 +21,7 @@
   --c-load-1: #ee7fac;
   --c-load-2: #008a17;
   --c-load-3: #6a4ce2;
+  --c-load-4: #ec4647;
 
   --good: #0aac23;
   --good-text: #006c10;
@@ -54,6 +55,7 @@
   --c-load-1: #e24d8b;
   --c-load-2: #0aac23;
   --c-load-3: #9887ef;
+  --c-load-4: #eb6263;
   --good-text: #53c556;
 }
 
@@ -79,6 +81,7 @@
     --c-load-1: #e24d8b;
     --c-load-2: #0aac23;
     --c-load-3: #9887ef;
+    --c-load-4: #eb6263;
     --good-text: #53c556;
   }
 }

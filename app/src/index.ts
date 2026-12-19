@@ -15,6 +15,7 @@ import { Store } from './store.js';
 import type { Driver } from './drivers/types.js';
 import { HuaweiDriver } from './drivers/huawei/driver.js';
 import { ShellyEmDriver } from './drivers/shelly/em.js';
+import { RefossEm06pDriver } from './drivers/refoss/em06p.js';
 import { ShellyHtDriver } from './drivers/shelly/ht.js';
 import { ToscanaDriver } from './drivers/toscana/driver.js';
 import { DerivedService } from './compute/derived-service.js';
@@ -72,6 +73,12 @@ async function main(): Promise<void> {
         const em = new ShellyEmDriver(d, store, cfg.alerts);
         submeterKeys.push(...em.powerMetricKeys());
         drivers.push(em);
+        break;
+      }
+      case 'refoss-em06p': {
+        const rf = new RefossEm06pDriver(d, store, cfg.alerts);
+        submeterKeys.push(...rf.powerMetricKeys());
+        drivers.push(rf);
         break;
       }
       case 'shelly-gen1-ht': {

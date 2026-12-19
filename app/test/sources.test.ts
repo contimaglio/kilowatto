@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AlertsConfig, ShellyEmDeviceConfig, ShellyHtDeviceConfig, ToscanaDeviceConfig } from '../src/config.js';
+import type { AlertsConfig, RefossEm06pDeviceConfig, ShellyEmDeviceConfig, ShellyHtDeviceConfig, ToscanaDeviceConfig } from '../src/config.js';
 import { ShellyEmDriver } from '../src/drivers/shelly/em.js';
 import { ShellyHtDriver } from '../src/drivers/shelly/ht.js';
+import { RefossEm06pDriver, refossKey } from '../src/drivers/refoss/em06p.js';
+import type { Fetcher } from '../src/drivers/shelly/em.js';
 import { ToscanaDriver, parseToscana } from '../src/drivers/toscana/driver.js';
 import { memoryStore } from './helpers.js';
 
@@ -146,5 +148,75 @@ describe('ShellyHtDriver', () => {
     expect(d.ingest({ id: 'shellyht-D46C67', temp: 'abc' })).toBe('invalid');
     expect(d.ingest({ id: 'shellyht-D46C67', hum: '150' })).toBe('invalid');
     expect(d.status().offlineAfterMs).toBe(30 * 60_000);
+  });
+});
+
+// Risposta reale di GET /rpc/Refoss.Status.Get (EM06P, firmware 2.1.13, 19/12/2026), abbreviata.
+const REFOSS_SAMPLE = {
+  'em:1': { id: 1, current: 0.906, voltage: 235.155, power: 132.393, pf: 0.62, year_energy: 0.002, month_energy: 0.002, day_energy: 0.002 },
+  'em:2': { id: 2, current: 0.133, voltage: 235.134, power: 17.03, pf: 0.54, year_energy: 0, month_energy: 0, day_energy: 0 },
+  'em:3': { id: 3, current: 0.29, voltage: 235.22, power: 43.184, pf: 0.63, year_energy: 0, month_energy: 0, day_energy: 0 },
+  'em:4': { id: 4, current: 0.056, voltage: 234.904, power: 0.68, pf: 0.05, year_energy: 0, month_energy: 0, day_energy: 0 },
+  'em:5': { id: 5, current: 0.685, voltage: 234.883, power: -2.549, pf: -0.02, year_energy: 0, month_energy: 0, day_energy: 0 },
+  'em:6': { id: 6, current: 0.841, voltage: 234.969, power: 119.348, pf: 0.6, year_energy: 0.001, month_energy: 0.001, day_energy: 0.001 },
+  wifi: { sta_ip: '192.168.77.94', status: 'connected', rssi: -29 },
+  sys: { mac: 'c4:e7:ae:34:d1:0e', uptime: 79 },
+};
+
+describe('RefossEm06pDriver', () => {
+  const cfg: RefossEm06pDeviceConfig = {
+    code: 'refoss',
+    driver: 'refoss-em06p',
+    name: 'Refoss EM06P',
+    host: '192.168.77.94',
+    interval_sec: 60,
+    timeout_ms: 1000,
+    channels: [
+      { channel: 'C1', code: 'heatpump', name: 'Pompa di calore', invert: false },
+      { channel: 'B2', code: 'induction', name: 'Piano induzione', invert: true },
+      { channel: 'C2', code: 'fridge', name: 'Frigo', invert: false },
+    ],
+  };
+  const make = (fetcher: Fetcher) => {
+    const tmp = new RefossEm06pDriver(cfg, memoryStore([]), alerts);
+    const store = memoryStore([tmp.registration()]);
+    return { store, d: new RefossEm06pDriver(cfg, store, alerts, fetcher) };
+  };
+
+  it('mappa le etichette A1…C2 sugli id em:1…em:6', () => {
+    expect(['A1', 'B1', 'C1', 'A2', 'B2', 'C2'].map((c) => refossKey(c as 'A1'))).toEqual(['em:1', 'em:2', 'em:3', 'em:4', 'em:5', 'em:6']);
+  });
+
+  it('registra potenza (con inversione) ed energia annuale come contatore', async () => {
+    const fetcher = vi.fn().mockResolvedValue(REFOSS_SAMPLE);
+    const { store, d } = make(fetcher);
+    await d.poll(Date.now());
+    expect(fetcher).toHaveBeenCalledWith('http://192.168.77.94/rpc/Refoss.Status.Get', 1000);
+    expect(store.getLive('refoss.heatpump_power')?.v).toBe(43.184);
+    expect(store.getLive('refoss.induction_power')?.v).toBe(2.549);
+    expect(store.getLive('refoss.fridge_energy')?.v).toBe(0.001);
+    expect(d.powerMetricKeys()).toEqual(['refoss.heatpump_power', 'refoss.induction_power', 'refoss.fridge_power']);
+    expect(d.status().lastSuccess).not.toBeNull();
+  });
+
+  it('accetta l\'azzeramento di capodanno del contatore annuale', async () => {
+    const t0 = Date.parse('2026-12-31T22:59:00Z');
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce({ 'em:3': { power: 900, year_energy: 2841.512 } })
+      .mockResolvedValueOnce({ 'em:3': { power: 900, year_energy: 0.004 } });
+    const { store, d } = make(fetcher);
+    await d.poll(t0);
+    await d.poll(t0 + 60_000);
+    expect(store.getLive('refoss.heatpump_energy')?.v).toBe(0.004);
+  });
+
+  it('segnala una risposta senza canali e gli errori di rete', async () => {
+    const { d } = make(vi.fn().mockResolvedValue({ sys: {} }));
+    await d.poll(Date.now());
+    expect(d.status().lastError).toBe('nessun canale nella risposta');
+    const { d: d2 } = make(vi.fn().mockRejectedValue(new Error('HTTP 401')));
+    await d2.poll(Date.now());
+    expect(d2.status().lastError).toBe('HTTP 401');
   });
 });

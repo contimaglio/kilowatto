@@ -42,6 +42,27 @@ const shellyEmDevice = z.object({
   channels: z.array(shellyEmChannel).min(1),
 });
 
+/** Etichette fisiche dei 6 canali dell'EM06P, nell'ordine degli id RPC em:1..em:6. */
+export const REFOSS_CHANNELS = ['A1', 'B1', 'C1', 'A2', 'B2', 'C2'] as const;
+
+const refossChannel = z.object({
+  channel: z.enum(REFOSS_CHANNELS),
+  code: z.string().min(1),
+  name: z.string(),
+  /** Pinza montata al contrario: si cambia il segno della potenza. */
+  invert: z.boolean().default(false),
+});
+
+const refossEm06pDevice = z.object({
+  code: z.string().min(1),
+  driver: z.literal('refoss-em06p'),
+  name: z.string(),
+  host: z.string().min(1),
+  interval_sec: intLike.min(5).default(60),
+  timeout_ms: intLike.default(5000),
+  channels: z.array(refossChannel).min(1).max(6),
+});
+
 const shellyHtDevice = z.object({
   code: z.string().min(1),
   driver: z.literal('shelly-gen1-ht'),
@@ -64,7 +85,7 @@ const toscanaDevice = z.object({
   timeout_ms: intLike.default(15000),
 });
 
-const deviceSchema = z.discriminatedUnion('driver', [huaweiDevice, shellyEmDevice, shellyHtDevice, toscanaDevice]);
+const deviceSchema = z.discriminatedUnion('driver', [huaweiDevice, shellyEmDevice, refossEm06pDevice, shellyHtDevice, toscanaDevice]);
 
 const DEFAULT_NORMAL_STATES = [
   0x0000, 0x0001, 0x0002, 0x0003, 0x0100, 0x0200, 0x0201, 0x0202, 0x0401, 0x0402, 0x0403, 0x0404, 0x0405,
@@ -113,6 +134,7 @@ const fileSchema = z.object({
 
 export type HuaweiDeviceConfig = z.infer<typeof huaweiDevice>;
 export type ShellyEmDeviceConfig = z.infer<typeof shellyEmDevice>;
+export type RefossEm06pDeviceConfig = z.infer<typeof refossEm06pDevice>;
 export type ShellyHtDeviceConfig = z.infer<typeof shellyHtDevice>;
 export type ToscanaDeviceConfig = z.infer<typeof toscanaDevice>;
 export type DeviceConfig = z.infer<typeof deviceSchema>;

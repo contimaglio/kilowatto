@@ -2,6 +2,7 @@
 # Si possono usare variabili d'ambiente: ${NOME} oppure ${NOME:-default}.
 # Un nuovo Shelly dello stesso tipo = una nuova voce qui, senza toccare il codice.
 # Il campo `code` identifica il dispositivo nel DB: non cambiarlo dopo il primo avvio.
+# L'ordine dei dispositivi e dei canali decide i colori dei carichi (vedi web/src/lib/loads.ts).
 
 timezone: Europe/Rome
 
@@ -14,19 +15,45 @@ devices:
     unit_id: ${INVERTER_UNIT_ID:-0}
     # battery_capacity_kwh: 5   # se assente si legge dal registro 37758
 
+  - code: refoss
+    driver: refoss-em06p
+    name: Refoss EM06P
+    host: ${REFOSS_HOST}
+    interval_sec: 60
+    # channel = etichetta della pinza sul dispositivo; invert: true se la pinza è montata al contrario.
+    channels:
+      - channel: C1
+        code: heatpump
+        name: Pompa di calore
+      - channel: A2
+        code: boiler
+        name: Boiler
+      - channel: B2
+        code: induction
+        name: Piano induzione
+      - channel: A1
+        code: sockets
+        name: Prese
+      - channel: B1
+        code: lights
+        name: Luci
+      - channel: C2
+        code: fridge_dishwasher
+        name: Frigo + lavastoviglie
+
   - code: em
     driver: shelly-gen1-em
     name: Shelly EM
     host: ${SHELLY_EM_HOST}
     interval_sec: 60
-    # L'ordine dell'elenco decide i colori (primo = --c-load-1); conta solo `index` per il canale fisico.
+    # Conta solo `index` per il canale fisico (0 = canale 1 nell'app Shelly).
     channels:
       - index: 1
         code: washer
         name: Lavatrice + asciugatrice
       - index: 0
-        code: heatpump
-        name: Pompa di calore
+        code: oven
+        name: Forno
         voltage: true
 
   - code: ht

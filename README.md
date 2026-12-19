@@ -106,6 +106,7 @@ La prima build sul Pi richiede qualche minuto. Al primo avvio:
 |---|---|
 | `INVERTER_HOST`, `INVERTER_PORT`, `INVERTER_UNIT_ID` | Modbus TCP dell'inverter (porta 6607) |
 | `SHELLY_EM_HOST` | IP dello Shelly EM |
+| `REFOSS_HOST` | IP del Refoss EM06P |
 | `PGPASSWORD` | password del database: sceglila tu, prima del primo avvio |
 | `DATA_DIR` | cartella dei dati di PostgreSQL sull'host (vedi §6) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | alert; se vuoti, gli alert finiscono solo nel log |
@@ -131,9 +132,16 @@ Il dispositivo dorme e si sveglia circa ogni 10 minuti, quindi è lui a inviare 
 Dopo il primo report, nel menu **Sistema** la camera risulta online. Il campo `shelly_id` in `devices.yaml` deve coincidere con l'`id` inviato (`shellyht-D46C67`).
 
 ### 3.2 Shelly EM (Gen1)
-Basta che risponda su `http://<ip>/status`. In `devices.yaml`:
-- canale 0 = pompa di calore. Il suo `code` deve contenere `heatpump`, perché la vista Clima lo usa per la correlazione con i gradi giorno;
+Basta che risponda su `http://<ip>/status`. In `devices.yaml`, `index` è il canale fisico (0 = "canale 1" nell'app Shelly):
+- canale 0 = forno;
 - canale 1 = lavatrice e asciugatrice.
+
+### 3.3 Refoss EM06P
+Basta che risponda su `http://<ip>/rpc/Refoss.Status.Get`. Imposta `REFOSS_HOST` in `.env` e prenota l'IP nel DHCP.
+- In `devices.yaml` ogni canale si indica con l'etichetta della pinza (`A1`…`C2`). Se una potenza risulta negativa quando il carico è acceso, aggiungi `invert: true` a quel canale.
+- Il `code` della pompa di calore deve contenere `heatpump`: la vista Clima lo usa per la correlazione con i gradi giorno.
+- Lascia **disattivata** la password locale: il driver non la gestisce.
+- Sicurezza: dall'app Refoss disattiva l'access point del dispositivo (`Refoss_EM06P_…`). È aperto, senza password, e chi lo raggiunge può riconfigurare il dispositivo.
 
 ---
 

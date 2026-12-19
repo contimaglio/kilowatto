@@ -14,10 +14,11 @@ Gira su un Raspberry Pi con Docker Compose, salva su TimescaleDB e offre un'inte
 |---|---|---|---|
 | Inverter FV + batteria + smart meter | Huawei SUN2000-6KTL-L1 | Modbus TCP, porta **6607** (connettività verificata) | polling |
 | Misuratore di energia, 2 canali | Shelly EM **Gen1** (SHEM) | HTTP `GET /status` | polling |
+| Misuratore di energia, 6 canali | Refoss **EM06P** (fw 2.1.13) | HTTP `GET /rpc/Refoss.Status.Get` | polling |
 | Temperatura e umidità della camera | Shelly H&T **Gen1** (SHHT-1, fw v1.14.0) | HTTP **push** (report URL) | push |
 | Stazione meteo | Regione Toscana, stazione `TOS11000045` | HTTP JSON | polling a orari fissi |
 
-Dispositivi futuri: boiler dell'acqua sanitaria, piano a induzione, prese (linea generale). Probabilmente saranno Shelly. Il sistema deve permettere di aggiungerli con la sola configurazione (vedi §2 e §5).
+Altri misuratori si aggiungono con la sola configurazione (vedi §2 e §5).
 
 ---
 
@@ -100,9 +101,21 @@ Non si acquisiscono:
   | `is_valid` | — | si scarta la lettura se è falso |
 
 - I **consumi** (orari e giornalieri) si calcolano dal contatore `total`, non dalla potenza istantanea. Così sono esatti anche con i picchi che il campionamento al minuto non vede.
-- Mappatura di default dei canali:
-  - canale 0 = pompa di calore;
-  - canale 1 = lavatrice+asciugatrice (verificato sull'impianto il 2026-12-18).
+- Mappatura dei canali:
+  - canale 0 (canale 1 nell'app Shelly) = forno;
+  - canale 1 (canale 2 nell'app Shelly) = lavatrice+asciugatrice.
+
+### 3.2b Refoss EM06P
+
+- `GET http://<ip>/rpc/Refoss.Status.Get` ogni **1 minuto**: risposta JSON semplice, senza WebSocket (verificato sul dispositivo il 2026-12-19). La libreria ufficiale `aiorefoss` usa invece un WebSocket su `/rpc`.
+- Canali `em:1`…`em:6` = pinze **A1, B1, C1, A2, B2, C2**. In `devices.yaml` si indica l'etichetta (`channel: C1`).
+- Per ogni canale: `power` (W, gauge; `invert: true` se la pinza è montata al contrario), `voltage`, `current`, `pf`, e contatori `day_/week_/month_/year_energy` in kWh (risoluzione 1 Wh).
+- **Il firmware non espone un contatore totale.** Come contatore si usa `year_energy`: a capodanno riparte da zero, e la validazione (§3.5) accetta il reset come ripartenza. Si perde al massimo l'energia di un intervallo di lettura.
+- Autenticazione locale (`auth_en`, SHA-256 digest dentro il JSON-RPC): non gestita, va lasciata disattivata.
+- Mappatura dei canali:
+  - A1 = prese, B1 = luci, C1 = pompa di calore;
+  - A2 = boiler, B2 = piano a induzione, C2 = frigo+lavastoviglie.
+- La pompa di calore deve avere un `code` che contiene `heatpump`: la vista Clima lo usa per la correlazione con i gradi giorno.
 
 ### 3.3 Shelly H&T Gen1: push
 
@@ -209,7 +222,7 @@ La variante si sceglie con un flag di configurazione (`yield_includes_battery`),
 **Altre metriche:**
 - Cicli della batteria = `Δscaricata / capacità nominale` (capacità configurabile).
 - Rendimento FV = `produzione / radiazione solare` della stazione, in kWh per kWh/m². Serve solo come indicatore relativo (per confrontare i giorni), non come performance ratio assoluto.
-- Consumi di pompa di calore e lavatrice+asciugatrice, calcolati da `Δtotal` dello Shelly EM.
+- Consumi dei carichi misurati (Shelly EM e Refoss EM06P), calcolati dai delta dei contatori di energia. "Non misurato" = consumo della casa − somma dei carichi (i circuiti si assumono separati).
 
 ---
 

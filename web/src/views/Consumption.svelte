@@ -3,6 +3,7 @@
   import DateNav from '../components/DateNav.svelte';
   import { api, type KpiResponse } from '../lib/api';
   import { app, inv } from '../lib/live.svelte';
+  import { OTHER_COLOR, consumerColor } from '../lib/loads';
   import { fmtDate, fmtDay, fmtEnergy, fmtMonth, fmtMonthShort, fmtNum, fmtTime, isoDate, TZ } from '../lib/format';
 
   type P = 'day' | 'month' | 'year';
@@ -12,7 +13,6 @@
   let kpi = $state<KpiResponse | null>(null);
   let profile = $state<(number | null)[]>([]);
 
-  const LOAD_COLORS = ['--c-load-1', '--c-load-2'];
   const consumers = $derived(app.meta?.consumers ?? []);
 
   async function load(p: P, d: string) {
@@ -49,9 +49,9 @@
   /** Ripartizione: carichi misurati + "altro" = consumo totale − carichi. */
   const breakdown = $derived.by(() => {
     const total = kpi?.totals.consumption ?? null;
-    const items = consumers.map((c, i) => ({ name: c.name, color: LOAD_COLORS[i] ?? '--c-load-3', kwh: kpi?.totals.consumers[c.key] ?? null }));
+    const items = consumers.map((c, i) => ({ name: c.name, color: consumerColor(i), kwh: kpi?.totals.consumers[c.key] ?? null }));
     const measured = items.reduce((s, it) => s + (it.kwh ?? 0), 0);
-    if (total !== null) items.push({ name: 'Altro', color: '--c-load-3', kwh: Math.max(0, total - measured) });
+    if (total !== null) items.push({ name: 'Non misurato', color: OTHER_COLOR, kwh: Math.max(0, total - measured) });
     return { total, items: items.sort((a, b) => (b.kwh ?? 0) - (a.kwh ?? 0)) };
   });
 
@@ -66,10 +66,10 @@
     ),
   );
   const stackSeries = $derived([
-    ...consumers.map((c, i) => ({ label: c.name, color: LOAD_COLORS[i] ?? '--c-load-3', values: rows.map((r) => r.consumers[c.key] ?? null) })),
+    ...consumers.map((c, i) => ({ label: c.name, color: consumerColor(i), values: rows.map((r) => r.consumers[c.key] ?? null) })),
     {
-      label: 'Altro',
-      color: '--c-load-3',
+      label: 'Non misurato',
+      color: OTHER_COLOR,
       values: rows.map((r) => {
         const tot = r.kpi.consumption;
         if (tot === null) return null;
@@ -111,7 +111,7 @@
           </li>
         {/each}
       </ul>
-      <p class="muted small">"Altro" è la differenza tra il consumo totale della casa e i carichi misurati dallo Shelly EM.</p>
+      <p class="muted small">"Non misurato" è la differenza tra il consumo totale della casa e i carichi misurati dai sottocontatori.</p>
     {/if}
   </section>
 
