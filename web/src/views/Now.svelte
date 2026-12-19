@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import EnergySankey from '../components/EnergySankey.svelte';
   import EnvPanel from '../components/EnvPanel.svelte';
+  import Gauge from '../components/Gauge.svelte';
   import FlowDiagram, { type NodeId } from '../components/FlowDiagram.svelte';
   import StatTile from '../components/StatTile.svelte';
   import { api, type KpiResponse } from '../lib/api';
   import { loadColor, loadIcon } from '../lib/loads';
   import { openDrill } from '../lib/drill.svelte';
   import { app, findKey, inv, lv } from '../lib/live.svelte';
-  import { ago, fmtEnergy, fmtPct, fmtPower, isoDate } from '../lib/format';
+  import { ago, fmtNum, fmtPct, fmtPower, isoDate } from '../lib/format';
 
   const pv = $derived(lv(inv('pv_power'))?.v ?? null);
   const house = $derived(lv(inv('house_power'))?.v ?? null);
@@ -22,6 +24,15 @@
     if (importW > threshold * 0.85) return { level: 'warning', icon: '!', text: `Prelievo dalla rete ${fmtPower(importW)}: vicino alla soglia di ${fmtPower(threshold)}.` };
     return null;
   });
+
+  /** Scala dei gauge: prelievo fino alla soglia del contatore, FV fino alla potenza nominale. */
+  const PV_MAX_W = 6000;
+  const gridStatus = $derived.by(() => {
+    if (importW > threshold) return { level: 'critical' as const, text: 'oltre la soglia' };
+    if (importW > threshold * 0.85) return { level: 'warning' as const, text: 'vicino alla soglia' };
+    return null;
+  });
+  const kw = (w: number) => `${fmtNum(w / 1000, w % 1000 === 0 ? 0 : 1)} kW`;
 
   const loads = $derived(
     (app.meta?.metrics ?? []).filter((m) => m.device !== app.meta?.inverter && m.code.endsWith('_power') && m.kind === 'gauge'),
@@ -67,7 +78,6 @@
       openDrill({ title: 'Batteria', icon: 'battery', color: '--c-battery', metrics: [{ key: inv('soc') }, { key: inv('battery_power') }] });
   }
 
-  const battInfo = $derived(app.live?.info[`${app.meta?.inverter}.battery`] as { minSoc?: number; maxSoc?: number } | undefined);
 </script>
 
 {#if banner}
@@ -82,11 +92,44 @@
       <h2>Adesso</h2>
       <span class="muted small">aggiornato {ago(app.live?.values[inv('house_power')]?.t)}</span>
     </div>
-    <FlowDiagram {pv} {house} {battery} {grid} {soc} minSoc={battInfo?.minSoc} onnode={openNode} />
+    <FlowDiagram {pv} {house} {battery} {grid} {soc} onnode={openNode} />
   </section>
 
   <div class="mid">
-    {#if loads.length}<h2 class="section first">Carichi</h2>{/if}
+    <div class="gauges">
+      <Gauge
+        label="Prelievo rete"
+        icon="bolt"
+        color="--c-grid"
+        value={grid === null ? null : importW}
+        max={threshold}
+        display={grid === null ? '—' : fmtPower(importW)}
+        maxLabel={kw(threshold)}
+        mark={0.85}
+        status={gridStatus}
+        onclick={() => openNode('grid')}
+      />
+      <Gauge
+        label="Fotovoltaico"
+        icon="solarPanel"
+        color="--c-pv"
+        value={pv}
+        max={PV_MAX_W}
+        display={fmtPower(pv)}
+        maxLabel={kw(PV_MAX_W)}
+        onclick={() => openNode('pv')}
+      />
+      <Gauge
+        label="Batteria"
+        icon="battery"
+        color="--c-battery"
+        value={soc}
+        max={100}
+        display={fmtPct(soc)}
+        maxLabel="100 %"
+        onclick={() => openNode('battery')}
+      />
+    </div>
     <div class="tiles">
     {#each loads as m (m.key)}
       <StatTile
@@ -104,20 +147,22 @@
       />
     {/each}
     </div>
-    <h2 class="section">Oggi finora</h2>
-    <div class="tiles">
-      <StatTile href="#/oggi" label="Prodotto" color="--c-pv" icon="solarPanel" value={fmtEnergy(kpi?.totals.production)} />
-      <StatTile href="#/oggi" label="Consumato" color="--c-house" icon="house" value={fmtEnergy(kpi?.totals.consumption)} />
-      <StatTile href="#/oggi" label="Immesso" color="--c-grid" icon="arrowUp" value={fmtEnergy(kpi?.totals.exported)} />
-      <StatTile href="#/oggi" label="Prelevato" color="--c-grid" icon="arrowDown" value={fmtEnergy(kpi?.totals.imported)} />
-      <StatTile href="#/oggi" label="Autoconsumo" icon="loop" value={fmtPct(kpi?.totals.selfConsumptionPct)} sub="della produzione usata in casa" />
-      <StatTile href="#/oggi" label="Autosufficienza" icon="leaf" value={fmtPct(kpi?.totals.selfSufficiencyPct)} sub="del consumo coperto da FV e batteria" />
-    </div>
   </div>
 
   <div class="env">
     <EnvPanel {rainToday} />
   </div>
+</div>
+
+<div class="today">
+  <EnergySankey
+    title="Oggi finora"
+    totals={kpi?.totals ?? null}
+    consumers={app.meta?.consumers ?? []}
+    subtitle={kpi ? `Autoconsumo ${fmtPct(kpi.totals.selfConsumptionPct)} · autosufficienza ${fmtPct(kpi.totals.selfSufficiencyPct)}` : 'Flussi di energia da mezzanotte'}
+    link={{ href: '#/consumi', label: 'Consumi ›' }}
+    loading={kpi === null}
+  />
 </div>
 
 <style>
@@ -142,6 +187,19 @@
     color: #0b0b0b;
     flex: none;
   }
+  .gauges {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 520px) {
+    .gauges {
+      gap: 8px;
+    }
+  }
+  .today {
+    margin-top: 12px;
+  }
   /* Sinistra: flussi · centro: energia · destra: ambiente (camera e stazione meteo). */
   .layout {
     display: grid;
@@ -155,6 +213,9 @@
   .mid {
     grid-area: tiles;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
   .env {
     grid-area: env;
@@ -170,17 +231,28 @@
     .layout {
       grid-template-columns: minmax(340px, 400px) minmax(0, 1fr) minmax(260px, 300px);
       grid-template-areas: 'flow tiles env';
+      /* le tre colonne hanno la stessa altezza */
+      align-items: stretch;
     }
-  }
-  .section {
-    margin: 20px 0 10px;
-  }
-  .section.first {
-    margin-top: 0;
-  }
-  @media (min-width: 900px) {
-    .section.first {
-      margin-top: 4px;
+    .flow {
+      display: flex;
+      flex-direction: column;
+    }
+    /* diagramma centrato nello spazio in più */
+    .flow :global(svg) {
+      margin: auto;
+    }
+    .mid .tiles {
+      flex: 1;
+      grid-auto-rows: 1fr;
+    }
+    .env {
+      display: flex;
+      flex-direction: column;
+    }
+    .env > :global(.card) {
+      flex: 1;
+      align-content: start;
     }
   }
 </style>

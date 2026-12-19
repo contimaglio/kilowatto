@@ -1,6 +1,7 @@
 <script lang="ts">
   import BarChart from '../components/BarChart.svelte';
   import DateNav from '../components/DateNav.svelte';
+  import EnergySankey from '../components/EnergySankey.svelte';
   import { api, type KpiResponse } from '../lib/api';
   import { app, inv } from '../lib/live.svelte';
   import { OTHER_COLOR, consumerColor } from '../lib/loads';
@@ -90,6 +91,10 @@
   <DateNav {date} unit={period} {label} onchange={(d) => (date = d)} />
 </div>
 
+<div class="sankey">
+  <EnergySankey totals={kpi?.totals ?? null} {consumers} {loading} subtitle={`Da dove arriva l'energia e dove va · ${label}`} />
+</div>
+
 <div class="grid two">
   <section class="card" class:loading>
     <div class="card-head">
@@ -127,6 +132,9 @@
 </div>
 
 <style>
+  .sankey {
+    margin-bottom: 12px;
+  }
   .bars {
     list-style: none;
     padding: 0;

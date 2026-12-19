@@ -19,12 +19,10 @@
     battery: number | null; // >0 carica
     grid: number | null; // >0 immissione
     soc: number | null;
-    /** SOC minimo impostato sull'inverter, mostrato sotto la batteria. */
-    minSoc?: number;
     /** Tocco su un nodo (apre il grafico della grandezza). */
     onnode: (id: NodeId) => void;
   }
-  let { pv, house, battery, grid, soc, minSoc, onnode }: Props = $props();
+  let { pv, house, battery, grid, soc, onnode }: Props = $props();
 
   const W = 340;
   const H = 300;
@@ -44,7 +42,7 @@
       node: nodes.grid,
       power: Math.abs(grid ?? 0),
       dir: (grid ?? 0) >= 0 ? ('out' as const) : ('in' as const),
-      sub: grid === null ? '' : grid >= 0 ? 'immissione' : 'prelievo',
+      sub: grid === null ? '' : grid > 0 ? 'immissione' : grid < 0 ? 'prelievo' : '',
     },
     { id: 'house', node: nodes.house, power: Math.max(0, house ?? 0), dir: 'out' as const, sub: 'consumo' },
     {
@@ -52,10 +50,7 @@
       node: nodes.battery,
       power: Math.abs(battery ?? 0),
       dir: (battery ?? 0) >= 0 ? ('out' as const) : ('in' as const),
-      sub:
-        battery === null
-          ? ''
-          : `${battery > 0 ? 'in carica' : battery < 0 ? 'in scarica' : 'ferma'}${minSoc !== undefined ? ` · min ${minSoc}%` : ''}`,
+      sub: battery === null ? '' : battery > 0 ? 'in carica' : battery < 0 ? 'in scarica' : 'ferma',
     },
   ]);
 

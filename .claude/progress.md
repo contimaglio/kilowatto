@@ -64,3 +64,18 @@ Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugat
 - [x] Direzione del vento a punti (LineSeries.dots)
 - [x] Rimosse le card FV/casa/rete/batteria (duplicavano il diagramma): nodi del diagramma cliccabili, SOC minimo sotto la batteria; "Oggi finora" spostato nella colonna centrale
 - [x] Typecheck, test, build, verifica visiva (chiaro e scuro)
+
+## Sankey dei flussi di energia (2026-12-19)
+- [x] Componente `EnergySankey.svelte` (SVG a mano, 3 colonne: FV/batteria/rete → immessa/in batteria/casa → carichi + non misurato)
+- [x] Flussi dai totali KPI: rete→casa = prelevato, batteria→casa = scaricato, FV→casa = consumo − prelevato − scaricato, FV→batteria = caricato, FV→rete = immesso
+- [x] Hover (tooltip kWh e %), clic → grafico della potenza (drill), vista tabella, mobile (etichette centrali a sinistra sotto 560 px)
+- [x] In cima alla vista Consumi; typecheck, build, verifica con screenshot di Edge headless via CDP (scratchpad/shot.mjs; l'estensione Chrome non era collegata)
+- [x] Vista Ora: tolto "min SOC" sotto la batteria (richiesta utente); niente "immissione" con la rete a 0 W
+
+## Vista Ora: gauge e Sankey di oggi (2026-12-19)
+- [x] `Gauge.svelte` in cima alla colonna centrale, sopra "Carichi" (richiesta utente; prima erano in una riga dedicata) (semicerchio SVG, clic → grafico): prelievo rete 0..soglia (3,5 kW, tacca all'85 %, colore di stato + badge oltre l'85 % / la soglia), FV 0..6 kW, SOC 0..100 % (sotto: in carica/in scarica/ferma)
+- [x] Riquadri "Oggi finora" sostituiti dal Sankey di oggi a tutta larghezza (sottotitolo autoconsumo/autosufficienza, link "Consumi ›")
+- [x] EnergySankey: props `title` e `link`; su telefono etichette "In batteria"/"Immessa" sopra il nodo
+- [x] svelte-check, build, screenshot desktop chiaro/scuro e telefono
+- [x] Desktop (≥1200 px): tre colonne alla stessa altezza (stretch; diagramma centrato, riquadri dei carichi allungati, pannello Ambiente allungato); tolti il titolo "Carichi" e le scritte sotto i gauge (in carica / immissione); restano solo gli avvisi di soglia
+- [x] Commit e push (ok dell'utente)

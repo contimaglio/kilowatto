@@ -86,7 +86,13 @@ Formato: decisione, poi motivazione.
 - **Canali Shelly EM corretti (2026-12-18)**: sull'impianto il canale 0 è la pompa di calore e l'1 la lavatrice. Nel file si cambia solo `index`, non l'ordine dell'elenco, così i colori restano gli stessi. Lo storico già registrato si corregge scambiando i `code` delle 4 righe in `metric` (washer/heatpump × power/energy): le misure restano dove sono e le continuous aggregate non vanno ricalcolate, perché sono raggruppate per `metric_id`.
 - **Refoss EM06P via HTTP semplice (2026-12-19)**: `GET /rpc/Refoss.Status.Get` risponde senza WebSocket, quindi il driver è un polling come quello dello Shelly EM. Il firmware non ha un contatore totale: come contatore si usa `year_energy`, e il reset di capodanno passa dalla regola esistente "ripartenza da un valore piccolo". L'alternativa, integrare la potenza, sarebbe meno precisa. I canali si configurano con l'etichetta fisica (A1…C2), che è quella che l'utente vede sulle pinze.
 - **Colori dei carichi**: 8 slot nell'ordine load-1..4 poi casa/rete/batteria/FV (validato per coppie adiacenti, in chiaro e in scuro), assegnati secondo l'ordine in devices.yaml. Il Refoss sta prima dello Shelly EM, così i carichi principali prendono i colori che non coincidono con le entità. "Non misurato" è in grigio (--ink-2).
+- **Sankey dei flussi (vista Consumi)**: SVG scritto a mano, senza d3-sankey. Le colonne sono fisse (fonti → destinazioni → carichi), quindi il layout si calcola in poche righe. I flussi si ricavano dai totali KPI già esistenti, senza modifiche al backend. Si assume che la batteria si carichi solo dal FV, perché i totali non distinguono la carica dalla rete. Una sola scala per tutte le colonne, così gli spessori sono confrontabili.
 
 ## Decisioni di specifica (continua)
 
 - **Confronto tra le stringhe (le due stringhe sono identiche): |P1−P2|/max(P1,P2), calcolato solo sopra 500 W.** Anomalia se supera il 10 % per 15 minuti.
+
+## Gauge nella vista Ora (2026-12-19)
+- Richiesti dall'utente anche se duplicano il diagramma. Il fondo scala del prelievo è la soglia configurata (`gridImportThresholdW`, 3,5 kW), così gauge, banner e alert usano lo stesso numero; tacca all'85 % = inizio dell'avviso. FV a 6 kW (potenza nominale dell'inverter, costante nel codice).
+- Durante l'immissione il gauge del prelievo resta a 0 e il sottotitolo mostra "immissione X kW".
+- "Oggi finora" diventa il Sankey di oggi: i quattro totali erano già nodi del diagramma; autoconsumo e autosufficienza vanno nel sottotitolo.
