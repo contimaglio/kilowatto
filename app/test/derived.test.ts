@@ -44,27 +44,61 @@ describe('stringhe', () => {
 });
 
 describe('DerivedService', () => {
-  it('altro consumo = media casa nel minuto − sottocontatori', () => {
+  function setup(submeters: string[]) {
     const store = memoryStore([
       { code: 'inverter', driver: 'x', name: 'x', metrics: [{ code: 'house_power', name: 'h', kind: 'gauge', agg: 'avg' }] },
       {
         code: 'em',
         driver: 'x',
         name: 'x',
-        metrics: [
-          { code: 'washer_power', name: 'w', kind: 'gauge', agg: 'avg' },
-          { code: 'heatpump_power', name: 'hp', kind: 'gauge', agg: 'avg' },
-        ],
+        metrics: submeters.map((k) => ({ code: k.split('.')[1]!, name: k, kind: 'gauge' as const, agg: 'avg' as const })),
       },
       { code: 'derived', driver: 'derived', name: 'd', metrics: [{ code: 'other_power', name: 'o', kind: 'gauge', agg: 'avg', min: 0 }] },
     ]);
-    const svc = new DerivedService(store, 'inverter.house_power', ['em.washer_power', 'em.heatpump_power']);
+    const svc = new DerivedService(store, 'inverter.house_power', submeters);
     store.on('sample', (svc as unknown as { onSample: (e: unknown) => void }).onSample);
-    const t = Date.parse('2026-12-18T12:01:00Z');
+    return { store, svc };
+  }
+  const t = Date.parse('2026-12-18T12:01:00Z');
+
+  it('altro consumo = media casa nel minuto − sottocontatori', () => {
+    const { store, svc } = setup(['em.washer_power', 'em.heatpump_power']);
     for (let i = 0; i < 6; i++) store.record('inverter.house_power', t - 50_000 + i * 10_000, 2000 + i * 100); // media 2250
     store.record('em.washer_power', t, 500);
     store.record('em.heatpump_power', t, 1000);
     expect(svc.compute(t)).toBe(750);
     expect(store.getLive('derived.other_power')?.v).toBe(750);
+  });
+
+  // Forno che alterna 1 kW e 5 W a ogni lettura da 10 s, sopra 300 W di altri carichi non misurati.
+  // Con "media casa − ultima lettura" usciva 797,5 W (ultima lettura 5 W) oppure 0 (ultima 1000 W).
+  it.each([
+    ['ultima lettura del forno a 5 W', 0],
+    ['ultima lettura del forno a 1000 W', 1],
+  ])('carico a cicli: il forno non finisce in "altro" (%s)', (_name, phase) => {
+    const { store, svc } = setup(['em.oven_power']);
+    // Letture fuori dalla finestra (t − 60 s è escluso): non devono contare.
+    store.record('inverter.house_power', t - 60_000, 9000);
+    store.record('em.oven_power', t - 60_000, 0);
+    for (let i = 0; i < 6; i++) {
+      const ts = t - 50_000 + i * 10_000;
+      const oven = (i + phase) % 2 === 0 ? 1000 : 5;
+      store.record('em.oven_power', ts, oven);
+      store.record('inverter.house_power', ts, 300 + oven);
+    }
+    expect(svc.compute(t)).toBeCloseTo(300);
+    expect(store.getLive('derived.other_power')?.v).toBe(300);
+  });
+
+  it('sottocontatore senza letture nel minuto: ultima lettura se recente, altrimenti niente calcolo', () => {
+    const { store, svc } = setup(['em.boiler_power']);
+    for (let i = 0; i < 6; i++) store.record('inverter.house_power', t - 50_000 + i * 10_000, 1500);
+    store.record('em.boiler_power', t - 90_000, 1200);
+    expect(svc.compute(t)).toBe(300);
+
+    const late = t + 60_000; // ultima lettura del boiler vecchia di 150 s
+    for (let i = 0; i < 6; i++) store.record('inverter.house_power', late - 50_000 + i * 10_000, 1500);
+    expect(svc.compute(late)).toBeNull();
+    expect(store.getLive('derived.other_power')?.t).toBe(t);
   });
 });

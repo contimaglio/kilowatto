@@ -98,3 +98,8 @@ Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugat
 ## Shelly EM a 10 secondi (2026-12-19)
 - [x] `interval_sec: 10` in devices.yaml, specs §3.2, decisions
 - [x] Azzeramento dei negativi piccoli (noise_floor_w, default 10 W) nei driver Refoss e Shelly EM + test, poi commit e push
+
+## "Altro consumo": medie sulla stessa finestra (2026-12-20)
+- [x] `DerivedService.compute()`: media del minuto anche per i sottocontatori (prima: media casa − ultima lettura istantanea), max(0) solo sul risultato
+- [x] Test: forno a cicli (entrambe le fasi), fallback all'ultima lettura per i contatori lenti, null se troppo vecchia
+- [x] Typecheck + test, decisions/specs

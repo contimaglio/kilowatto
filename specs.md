@@ -196,7 +196,7 @@ Non si acquisiscono:
   - si calcola **solo** quando la potenza DC (32064) supera 500 W;
   - **anomalia** se lo scostamento supera il 10 % per almeno 15 minuti di fila (soglie configurabili);
   - nella diagnostica si distingue lo scostamento ricorrente agli stessi orari, tipico di un'ombra, da quello costante, tipico di un guasto o di sporcizia.
-- **Altro consumo** = consumo della casa (media del minuto) − pompa di calore − lavatrice+asciugatrice.
+- **Altro consumo** = media del minuto del consumo della casa − Σ medie dello stesso minuto dei sottocontatori (tutti i canali di Refoss e Shelly EM). Se un sottocontatore non ha letture nel minuto si usa l'ultima, purché non più vecchia di 2 min; altrimenti il minuto non viene calcolato. Il taglio a 0 si applica solo al risultato.
 
 ### 4.3 Giornalieri, mensili e annuali (dalle continuous aggregate)
 

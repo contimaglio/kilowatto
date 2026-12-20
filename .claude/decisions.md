@@ -113,3 +113,8 @@ Formato: decisione, poi motivazione.
 - Refoss e Shelly EM: una potenza tra −`noise_floor_w` (default 10 W, per dispositivo) e 0 diventa 0 già in acquisizione, così DB, grafici e alert vedono lo stesso valore. Motivo: sono carichi puri e il verso delle pinze è giusto; a riposo il rumore arriva a −5 W (es. induzione −2,5 W).
 - Sotto −10 W il valore resta com'è: un negativo grande vuol dire pinza al contrario, e azzerarlo nasconderebbe l'errore.
 - Effetto collaterale accettato: la media della potenza a riposo sale di 1–2 W ("Non misurato" scende di altrettanto). I kWh non cambiano perché vengono dai contatori. I dati già salvati non vengono toccati.
+
+## "Altro consumo": medie sulla stessa finestra (2026-12-20)
+- Domanda dell'utente sui carichi a cicli (forno, induzione: 1 kW ↔ pochi W ogni pochi secondi). `compute()` toglieva dalla media del minuto della casa l'ultima lettura istantanea dei sottocontatori: il carico finiva in "altro" oppure dava un valore negativo, tagliato a 0, quindi la serie era sovrastimata in modo sistematico. Ora si toglie la media dello stesso minuto di ogni sottocontatore (le letture sono tutte sulla griglia dei 10 s) e il taglio a 0 si fa solo sul risultato.
+- Resta lo sfasamento reale di 0,5–2 s tra le letture (Modbus lento, HTTP): non ha una direzione preferita e con la media si compensa. Dai contatori di energia non si può: quello dell'inverter si legge ogni 5 min con risoluzione 0,01 kWh.
+- Fallback per un contatore senza letture nel minuto (lento o lettura persa): ultima lettura se ≤ 2 min, come prima. I kWh di "Non misurato" (Sankey, Consumi) vengono dai contatori e non cambiano. I dati già salvati non vengono ricalcolati.
