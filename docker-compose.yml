@@ -54,7 +54,14 @@ services:
       - timescaledb.telemetry_level=off
     volumes:
       # Bind mount: per passare all'SSD basta cambiare DATA_DIR (spec §11.3).
-      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+      # create_host_path: false → se la cartella manca (SSD non montato) il container non
+      # parte, invece di inizializzare un DB vuoto sulla SD. La cartella va creata a mano
+      # alla prima installazione (README §2).
+      - type: bind
+        source: ${DATA_DIR:-./data}/postgres
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
     shm_size: 256mb
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
@@ -91,4 +98,9 @@ services:
       # rclone aggiorna il token OAuth nel file: il mount deve essere scrivibile.
       - ./rclone:/config/rclone
       # Solo per misurare lo spazio libero del disco dei dati (alert disk_free_pct).
-      - ${DATA_DIR:-./data}:/data:ro
+      - type: bind
+        source: ${DATA_DIR:-./data}
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false

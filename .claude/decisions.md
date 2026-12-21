@@ -130,3 +130,9 @@ Formato: decisione, poi motivazione.
 ## Tensione all'inverter dal 32066 (2026-12-21)
 - Sul SUN2000-6KTL-L1 (monofase) il 32069 "tensione di fase A" vale circa metà della tensione di rete: 113 V, contro i 230,7 V del 32066 e i 230,1 V del contatore (37101), letti insieme via Modbus. Con quel valore l'alert di tensione alta (250 V) non poteva mai scattare. Ora la metrica `inverter_voltage` legge il 32066 (U16, gain 10), con lo stesso codice: grafici e alert restano invariati.
 - I valori già salvati (dal 2026-12-19, circa la metà del reale) non sono stati corretti.
+
+## SSD: solo i dati, kilowatto non parte senza SSD (2026-12-21)
+- Sul Pi dell'utente l'SSD (Lexar NS100 mSATA, adattatore Realtek RTL9201) ospita solo `DATA_DIR` (/mnt/ssd/kilowatto); il sistema resta sulla SD. Motivo: le scritture continue sono quelle di Postgres; spostare solo i dati è più semplice e non richiede l'avvio da USB. README §6 ora documenta entrambe le strade.
+- fstab con `nofail` (il Pi deve partire anche senza SSD). I bind mount di `DATA_DIR` nel compose usano la sintassi lunga con `create_host_path: false`: se la cartella manca (SSD non montato) Docker non avvia i container di kilowatto, invece di creare la cartella sulla SD dove Postgres inizializzerebbe un DB vuoto, nascondendo il guasto.
+- Scartato `RequiresMountsFor=/mnt/ssd` su docker.service (prima proposta): blocca tutti i container, e sul Pi gira anche AdGuard, il DNS di casa. Un guasto dell'SSD non deve lasciare la casa senza rete.
+- Conseguenza: alla prima installazione `<DATA_DIR>/postgres` va creata a mano (README §2).

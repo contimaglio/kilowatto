@@ -85,7 +85,7 @@ cd ~/kilowatto
 cp .env.example .env
 nano .env                                      # IP, password del DB, Telegram, ...
 nano config/devices.yaml                       # controlla dispositivi e soglie
-mkdir -p data rclone
+mkdir -p data/postgres rclone                  # se DATA_DIR punta altrove: mkdir -p <DATA_DIR>/postgres
 docker compose up -d --build
 ```
 
@@ -233,12 +233,45 @@ docker compose start app
 
 ## 6. Passare dalla SD all'SSD
 
-Hardware consigliato: SSD SATA da 2,5" (Crucial MX500 o Samsung 870 EVO) con adattatore USB 3 UASP (chip ASMedia ASM1153E o ASM235CM), su una porta USB 3 blu.
+Hardware consigliato: SSD SATA da 2,5" (Crucial MX500 o Samsung 870 EVO) con adattatore USB 3 UASP (chip ASMedia ASM1153E o ASM235CM), su una porta USB 3 blu. Provato anche: Lexar NS100 mSATA con adattatore Realtek RTL9201 (234 MB/s in scrittura, 318 MB/s in lettura; per SMART serve `smartctl -d sat`).
 
+Ci sono due strade:
+- **(A) solo i dati sull'SSD**: il sistema resta sulla SD, che viene scritta poco. È la più semplice;
+- **(B) tutto il sistema sull'SSD**, con avvio da USB.
+
+### 6.1 Preparare l'SSD
+Controlla prima che `lsblk` mostri l'SSD come `sda` e la SD come `mmcblk0`: la formattazione **cancella tutto** su `sda`.
+```sh
+sudo smartctl -a /dev/sda                 # deve dire PASSED; con alcuni adattatori serve -d sat
+sudo parted /dev/sda --script mklabel gpt mkpart primary ext4 0% 100%
+sudo mkfs.ext4 -L ssd /dev/sda1
+sudo tune2fs -m 1 /dev/sda1               # disco solo per dati: 1% riservato a root invece del 5%
+sudo mkdir -p /mnt/ssd
+UUID=$(sudo blkid -s UUID -o value /dev/sda1)
+echo "UUID=$UUID /mnt/ssd ext4 defaults,noatime,nofail 0 2" | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload && sudo mount -a && df -h /mnt/ssd
+```
+
+**TRIM:** `sudo fstrim -v /mnt/ssd` deve stampare i GiB liberati. Se riesce, attiva la pulizia settimanale con `sudo systemctl enable --now fstrim.timer`. Se dà "discard operation is not supported", l'adattatore blocca il TRIM e serve una regola udev.
+
+### 6.2 (A) Spostare solo i dati
 1. `docker compose down`: l'app svuota il buffer sul DB prima di uscire.
-2. Scegli una delle due strade:
-   - **(a)** clona l'intera SD sull'SSD (*SD Card Copier*, oppure `rpi-clone`);
-   - **(b)** installa il sistema da zero sull'SSD e copia `~/kilowatto`: la cartella `DATA_DIR`, `.env`, `config/` e `rclone/`.
+2. Copia i dati, conservando proprietari e permessi (la cartella `postgres` appartiene all'utente del container):
+   ```sh
+   sudo mkdir -p /mnt/ssd/kilowatto
+   sudo rsync -aHAX --info=progress2 ./data/ /mnt/ssd/kilowatto/
+   ```
+3. In `.env` imposta `DATA_DIR=/mnt/ssd/kilowatto`.
+4. `docker compose up -d`, poi verifica `docker compose ps` (timescaledb *healthy*), `/api/health` e i grafici storici.
+5. Dopo qualche giorno senza problemi, togli la vecchia copia: `sudo mv data data.sd-old`, e più avanti `sudo rm -rf data.sd-old`.
+
+**Se l'SSD non si monta.** Con `nofail` in fstab il Pi parte anche senza SSD, e `/mnt/ssd` resta una cartella vuota sulla SD. Il compose monta `DATA_DIR` con `create_host_path: false`: se `/mnt/ssd/kilowatto/postgres` non esiste, Docker rifiuta di avviare i container di kilowatto invece di creare la cartella sulla SD, dove Postgres inizializzerebbe un database vuoto. Gli altri container sul Pi (per esempio AdGuard) partono normalmente. Te ne accorgi perché l'interfaccia web non risponde e non arriva la notifica di avvio su Telegram. Ricollegato l'SSD: `sudo mount -a && docker compose up -d`.
+
+Non usare `RequiresMountsFor=/mnt/ssd` su `docker.service`: bloccherebbe **tutti** i container, compreso un eventuale DNS di casa.
+
+### 6.3 (B) Tutto il sistema sull'SSD
+1. `docker compose down`.
+2. Clona l'intera SD sull'SSD (*SD Card Copier*, oppure `rpi-clone`), oppure installa il sistema da zero sull'SSD e copia `~/kilowatto`: la cartella `DATA_DIR`, `.env`, `config/` e `rclone/`.
 3. Configura l'avvio da USB: `sudo rpi-eeprom-update -a`, poi `sudo raspi-config` → *Advanced* → *Boot Order* → *USB Boot*.
 4. Se i dati stanno su un altro percorso, aggiorna `DATA_DIR` in `.env`.
 5. `docker compose up -d` e verifica `/api/health` e i grafici storici.
@@ -280,7 +313,7 @@ npm run build          # web → app/public, app → app/dist
      timescaledb:
        ports: ["127.0.0.1:5432:5432"]
    ```
-   poi `docker compose up -d timescaledb`.
+   poi `mkdir -p data/postgres && docker compose up -d timescaledb`.
 2. Avvia il backend con `npm run dev -w app`, impostando prima le variabili `PGHOST=localhost`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `DEVICES_FILE=../config/devices.yaml`, `CONFIG_DIR=../config` e `PUBLIC_DIR=public`, più gli IP dei dispositivi.
 3. Avvia il frontend con `npm run dev -w web`: Vite gira su `:5173` e inoltra `/api` al backend su `:3000`.
 
