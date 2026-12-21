@@ -462,6 +462,7 @@ Bot Telegram con token e chat id in `.env`. Ogni regola ha soglia, isteresi e co
 | Spazio disco | meno del 15 % libero | una notifica al giorno al massimo |
 | Tensione alta | media su 10 min della tensione all'inverter (32069) > 250 V | notifica all'ingresso e al rientro (sotto 248 V); la protezione 59.S1 della CEI 0-21 stacca l'inverter oltre 253 V di media su 10 min |
 | Tensione bassa | media su 10 min della tensione al contatore (37101) < 207 V (230 V − 10 %) | notifica all'ingresso e al rientro (sopra 209 V) |
+| Avvio dell'applicazione | ogni avvio (tabella `app_run`: `stopped_at` scritto solo dall'arresto ordinato) | arresto ordinato: ora e durata del fermo; arresto improvviso (blackout, crash): ultimo dato salvato e durata stimata. Ora di avvio = ora di Telegram − uptime del processo; invio ripetuto (10 s … 5 min, al massimo 24 h) finché Telegram non è raggiungibile. Dal terzo avvio in un'ora: un avviso, poi silenzio |
 
 Non c'è un alert sul SOC basso: la batteria arriva al minimo (5 %) ogni notte, quindi scatterebbe sempre.
 

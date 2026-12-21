@@ -162,7 +162,8 @@ Basta che risponda su `http://<ip>/rpc/Refoss.Status.Get`. Imposta `REFOSS_HOST`
 - scostamento tra le stringhe oltre il 10 % per 15 minuti;
 - dispositivo offline;
 - backup fallito;
-- disco quasi pieno.
+- disco quasi pieno;
+- avvio di kilowatto: dice se prima c'è stato un arresto ordinato o uno improvviso (blackout, crash) e per quanto tempo è rimasto fermo. Se manca anche internet, il messaggio parte quando la rete torna. Dalla terza ripartenza in un'ora arriva un solo avviso, poi niente fino a quando non si stabilizza.
 
 ---
 

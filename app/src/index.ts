@@ -22,6 +22,7 @@ import { DerivedService } from './compute/derived-service.js';
 import { metricKey } from './metrics.js';
 import { TelegramNotifier } from './alerts/telegram.js';
 import { AlertEngine } from './alerts/engine.js';
+import { recordStart, recordStop, sendStartupNotice } from './alerts/startup.js';
 import { BackupService } from './backup/backup.js';
 import { QueryService } from './queries.js';
 import { createServer } from './api/server.js';
@@ -141,6 +142,17 @@ async function main(): Promise<void> {
   derived.start();
   const flushTimer = setInterval(() => void store.flush(pool), cfg.env.FLUSH_INTERVAL_SEC * 1000);
 
+  // --- Notifica di avvio (rivela blackout e crash): in background, ripete finché la rete torna ---
+  const startupAbort = new AbortController();
+  let runId: number | null = null;
+  try {
+    const start = await recordStart(pool, cfg.env.FLUSH_INTERVAL_SEC);
+    runId = start.runId;
+    void sendStartupNotice(notifier, start.info, { tz: cfg.timezone, signal: startupAbort.signal });
+  } catch (err) {
+    log.error('registrazione dell\'avvio fallita: nessuna notifica di avvio', err);
+  }
+
   // --- Arresto ordinato: flush del buffer su SIGTERM (spec §5.2) ---
   let stopping = false;
   const shutdown = async (signal: string) => {
@@ -148,6 +160,7 @@ async function main(): Promise<void> {
     stopping = true;
     log.warn(`${signal}: arresto in corso, scrittura del buffer`);
     clearInterval(flushTimer);
+    startupAbort.abort();
     backupCron?.stop();
     derived.stop();
     alerts.stop();
@@ -156,6 +169,7 @@ async function main(): Promise<void> {
     await app.close().catch(() => undefined);
     await store.flush(pool);
     if (store.pendingCount() > 0) await store.flush(pool);
+    if (runId !== null) await recordStop(pool, runId).catch((err) => log.error('arresto non registrato', err));
     await pool.end().catch(() => undefined);
     log.warn(`arresto completato (righe non scritte: ${store.pendingCount()})`);
     process.exit(0);

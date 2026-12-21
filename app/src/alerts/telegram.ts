@@ -26,7 +26,7 @@ export class TelegramNotifier implements Notifier {
   }
 
   /** Un solo invio; in caso di errore lancia un Error con la descrizione di Telegram (senza token). */
-  private async post(text: string): Promise<void> {
+  async sendOnce(text: string): Promise<void> {
     try {
       const res = await this.fetchImpl(`https://api.telegram.org/bot${this.token}/sendMessage`, {
         method: 'POST',
@@ -43,16 +43,37 @@ export class TelegramNotifier implements Notifier {
       }
       throw new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
     } catch (err) {
-      const msg = (err as Error).message ?? String(err);
-      throw new Error(this.token ? msg.split(this.token).join('***') : msg);
+      throw this.masked(err);
     }
+  }
+
+  /**
+   * Ora dei server di Telegram, dall'header Date della risposta a getMe (risoluzione 1 s).
+   * Serve dove l'orologio del Pi può essere sbagliato: dopo un blackout non c'è un RTC.
+   */
+  async serverTime(): Promise<number> {
+    try {
+      const res = await this.fetchImpl(`https://api.telegram.org/bot${this.token}/getMe`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      const t = Date.parse(res.headers.get('date') ?? '');
+      if (Number.isNaN(t)) throw new Error(`HTTP ${res.status}: header Date assente`);
+      return t;
+    } catch (err) {
+      throw this.masked(err);
+    }
+  }
+
+  private masked(err: unknown): Error {
+    const msg = (err as Error)?.message ?? String(err);
+    return new Error(this.token ? msg.split(this.token).join('***') : msg);
   }
 
   /** Messaggio di prova (dal menu Sistema o da riga di comando): un tentativo, esito esplicito. */
   async test(text = '✅ kilowatto: notifica di prova. Gli alert arriveranno in questa chat.'): Promise<TestResult> {
     if (!this.configured) return { ok: false, error: 'TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID non impostati in .env' };
     try {
-      await this.post(text);
+      await this.sendOnce(text);
       return { ok: true };
     } catch (err) {
       return { ok: false, error: (err as Error).message };
@@ -66,7 +87,7 @@ export class TelegramNotifier implements Notifier {
     }
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        await this.post(text);
+        await this.sendOnce(text);
         return;
       } catch (err) {
         if (attempt === 3) {

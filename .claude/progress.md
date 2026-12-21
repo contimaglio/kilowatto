@@ -103,3 +103,12 @@ Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugat
 - [x] `DerivedService.compute()`: media del minuto anche per i sottocontatori (prima: media casa − ultima lettura istantanea), max(0) solo sul risultato
 - [x] Test: forno a cicli (entrambe le fasi), fallback all'ultima lettura per i contatori lenti, null se troppo vecchia
 - [x] Typecheck + test, decisions/specs
+
+## Notifica Telegram all'avvio (2026-12-21)
+- [x] Migrazione 003: tabella `app_run` (avvio, arresto ordinato)
+- [x] `alerts/startup.ts`: testo del messaggio (arresto ordinato / improvviso / primo avvio / riavvii ripetuti) e invio con ripetizioni finché la rete torna
+- [x] `TelegramNotifier.serverTime()` (ora dall'header Date di Telegram: l'orologio del Pi dopo un blackout può essere sbagliato)
+- [x] index.ts: registra l'avvio dopo listen, `stopped_at` nello shutdown
+- [x] Test, typecheck
+- [x] README/specs/decisions
+- [ ] Commit e push (su richiesta dell'utente); sul Pi: git pull, up --build, verificare il messaggio dopo il riavvio
