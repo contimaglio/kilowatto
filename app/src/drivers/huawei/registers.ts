@@ -74,7 +74,9 @@ export const REGISTERS: RegisterDef[] = [
   { address: 32087, type: 'I16', gain: 10, group: 'minute', metric: { code: 'inverter_temp', name: 'Temperatura interna inverter', unit: '°C', kind: 'gauge', agg: 'avg', min: -40, max: 120 } },
   // Tensione ai morsetti dell'inverter: durante l'immissione è più alta di quella al contatore (37101),
   // ed è quella che fa scattare la protezione di massima tensione (CEI 0-21). min 0: in standby può valere 0.
-  { address: 32069, type: 'U16', gain: 10, group: 'minute', metric: { code: 'inverter_voltage', name: 'Tensione all\'inverter', unit: 'V', kind: 'gauge', agg: 'avg', min: 0, max: 300 } },
+  // 32066 e non 32069: sul monofase L1 il 32069 vale circa metà della tensione di rete (verificato: 113 V
+  // contro 230,7 V del 32066 e 230,1 V del contatore).
+  { address: 32066, type: 'U16', gain: 10, group: 'minute', metric: { code: 'inverter_voltage', name: 'Tensione all\'inverter', unit: 'V', kind: 'gauge', agg: 'avg', min: 0, max: 300 } },
   { address: 37101, type: 'I32', gain: 10, group: 'minute', metric: { code: 'grid_voltage', name: 'Tensione di rete (contatore)', unit: 'V', kind: 'gauge', agg: 'avg', min: 100, max: 300 } },
   { address: 37760, type: 'U16', gain: 10, group: 'minute', metric: { code: 'soc', name: 'Stato di carica batteria', unit: '%', kind: 'gauge', agg: 'avg', min: 0, max: 100 } },
   { address: 32089, type: 'U16', gain: 1, group: 'minute', metric: state('inverter_status', 'Stato inverter') },

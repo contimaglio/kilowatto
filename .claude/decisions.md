@@ -126,3 +126,7 @@ Formato: decisione, poi motivazione.
 - L'invio si ripete con backoff 10 s → 5 min, per al massimo 24 h. Su un 4xx (tranne 429: token o chat id sbagliati) si smette subito. Il ciclo si interrompe con lo shutdown.
 - Riavvii a ripetizione (crash continui con `restart: unless-stopped`): dal terzo avvio nell'ultima ora arriva un solo avviso, poi silenzio, per non intasare la chat. Un avvio fallito prima della registrazione (config non valida, DB irraggiungibile) non manda niente.
 - Nessuna opzione per disattivarla: è un messaggio per avvio, e i riavvii voluti sono rari.
+
+## Tensione all'inverter dal 32066 (2026-12-21)
+- Sul SUN2000-6KTL-L1 (monofase) il 32069 "tensione di fase A" vale circa metà della tensione di rete: 113 V, contro i 230,7 V del 32066 e i 230,1 V del contatore (37101), letti insieme via Modbus. Con quel valore l'alert di tensione alta (250 V) non poteva mai scattare. Ora la metrica `inverter_voltage` legge il 32066 (U16, gain 10), con lo stesso codice: grafici e alert restano invariati.
+- I valori già salvati (dal 2026-12-19, circa la metà del reale) non sono stati corretti.

@@ -92,7 +92,7 @@ Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugat
 - [x] AlertEngine: media mobile 10 min; alta sulla tensione dell'inverter, bassa su quella del contatore (37101); notifica all'ingresso e al rientro, alert attivo nell'interfaccia
 - [x] Test (registri + alert), typecheck
 - [x] devices.yaml, specs, decisions
-- [ ] Sul Pi: git pull, up --build; controllare che 32069 dia un valore plausibile (vicino al 37101)
+- [x] Sul Pi: controllato il 32069: vale circa metà del 37101 → sostituito con il 32066 (vedi sotto)
 - [x] Commit e push dopo l'ok dell'utente
 
 ## Shelly EM a 10 secondi (2026-12-19)
@@ -111,4 +111,10 @@ Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugat
 - [x] index.ts: registra l'avvio dopo listen, `stopped_at` nello shutdown
 - [x] Test, typecheck
 - [x] README/specs/decisions
-- [ ] Commit e push (su richiesta dell'utente); sul Pi: git pull, up --build, verificare il messaggio dopo il riavvio
+- [x] Commit e push (c4ec7ef)
+- [ ] Sul Pi: git pull, up --build; al secondo riavvio verificare il messaggio di arresto ordinato
+
+## Tensione all'inverter: 32066 al posto del 32069 (2026-12-21)
+- [x] Registro, commenti in config.ts e devices.yaml, specs
+- [x] Test e typecheck
+- [ ] Sul Pi: git pull, up --build; controllare che inverter_voltage sia vicino a grid_voltage

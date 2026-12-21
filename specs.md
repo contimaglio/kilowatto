@@ -68,7 +68,7 @@ Mappa dei registri. I valori di esempio vengono dal test di lettura; tipi e gain
 | 32019 | Corrente stringa PV2 | I16 | 100 | A | 0.08 | 1 min |
 | 32114 | Energia prodotta oggi | U32 | 100 | kWh | 2.20 | 1 min |
 | 32087 | Temperatura interna | I16 | 10 | °C | 30.6 | 1 min |
-| 32069 | Tensione di fase ai morsetti dell'inverter | U16 | 10 | V | — | 1 min |
+| 32066 | Tensione di rete ai morsetti dell'inverter (sul monofase il 32069 vale circa la metà) | U16 | 10 | V | 230.7 | 1 min |
 | 37101 | Tensione di rete (contatore) | I32 | 10 | V | 230.0 | 1 min |
 | 37760 | SOC batteria | U16 | 10 | % | 5.0 | 1 min |
 | 37784 | Energia caricata oggi | U32 | 100 | kWh | 0.99 | 5 min |
@@ -460,7 +460,7 @@ Bot Telegram con token e chat id in `.env`. Ogni regola ha soglia, isteresi e co
 | Dispositivo offline | inverter o Shelly EM senza dati per 10 min; H&T senza report per 30 min; Regione Toscana: 3 cicli consecutivi falliti | notifica alla caduta e al ritorno |
 | Backup fallito | esito negativo del job | notifica |
 | Spazio disco | meno del 15 % libero | una notifica al giorno al massimo |
-| Tensione alta | media su 10 min della tensione all'inverter (32069) > 250 V | notifica all'ingresso e al rientro (sotto 248 V); la protezione 59.S1 della CEI 0-21 stacca l'inverter oltre 253 V di media su 10 min |
+| Tensione alta | media su 10 min della tensione all'inverter (32066) > 250 V | notifica all'ingresso e al rientro (sotto 248 V); la protezione 59.S1 della CEI 0-21 stacca l'inverter oltre 253 V di media su 10 min |
 | Tensione bassa | media su 10 min della tensione al contatore (37101) < 207 V (230 V − 10 %) | notifica all'ingresso e al rientro (sopra 209 V) |
 | Avvio dell'applicazione | ogni avvio (tabella `app_run`: `stopped_at` scritto solo dall'arresto ordinato) | arresto ordinato: ora e durata del fermo; arresto improvviso (blackout, crash): ultimo dato salvato e durata stimata. Ora di avvio = ora di Telegram − uptime del processo; invio ripetuto (10 s … 5 min, al massimo 24 h) finché Telegram non è raggiungibile. Dal terzo avvio in un'ora: un avviso, poi silenzio |
 

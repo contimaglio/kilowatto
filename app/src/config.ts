@@ -122,7 +122,7 @@ const alertsSchema = z.object({
     .prefault({}),
   /**
    * Tensione fuori dai limiti, sulla media mobile (come la protezione 59.S1 della CEI 0-21, che
-   * stacca l'inverter oltre 253 V di media su 10 min). Alta: tensione all'inverter (32069);
+   * stacca l'inverter oltre 253 V di media su 10 min). Alta: tensione all'inverter (32066);
    * bassa: tensione al contatore (37101). 207 V = 230 V − 10 % (EN 50160).
    */
   voltage: z
