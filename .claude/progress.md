@@ -118,3 +118,11 @@ Shelly EM resta: canale 1 (index 0) forno, canale 2 (index 1) lavatrice+asciugat
 - [x] Registro, commenti in config.ts e devices.yaml, specs
 - [x] Test e typecheck
 - [ ] Sul Pi: git pull, up --build; controllare che inverter_voltage sia vicino a grid_voltage
+
+## Impostazioni batteria rilette ogni minuto, cambi registrati (2026-12-21)
+Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dalle 22:11 alle 22:12 del 21/12).
+- [x] 47081 (SOC max), 47082 (SOC min), 47086 (modalità) come metriche di stato nel gruppo 1 min → ogni cambio è un evento nel DB
+- [x] Info batteria nell'interfaccia aggiornata a ogni lettura; log info al cambio
+- [x] Test e typecheck
+- [x] specs, decisions
+- [ ] Sul Pi: git pull, up --build; controllare gli eventi nella vista Impianto

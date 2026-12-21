@@ -85,7 +85,7 @@ Mappa dei registri. I valori di esempio vengono dal test di lettura; tipi e gain
 Non si acquisiscono:
 - 32086 (efficienza): di notte vale 100 % e non è significativa;
 - 37107, 37117, 37118 (corrente, fattore di potenza e frequenza di rete): leggibili, ma non richiesti;
-- 47081, 47082, 47086 (impostazioni della batteria): non servono come serie storiche. Si leggono una volta all'avvio e si mostrano nell'interfaccia.
+- 47081, 47082, 47086 (SOC massimo, SOC minimo, modalità di lavoro della batteria): si rileggono ogni minuto come metriche di stato (`battery_max_soc`, `battery_min_soc`, `battery_working_mode`). Nel DB si registra un evento solo quando cambiano; i cambi compaiono negli eventi della vista Impianto e nel log (livello warn). Un errore di lettura su questi registri non ferma l'acquisizione. 37758 (capacità) si legge una volta alla connessione.
 
 > **Perché i contatori ogni 5 minuti e non una volta al giorno:** se l'unica lettura giornaliera fallisce si perde la giornata. Con letture frequenti i delta giornalieri e orari si calcolano in modo robusto con le continuous aggregate (§5.4). Lo spazio occupato è trascurabile.
 

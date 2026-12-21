@@ -1,7 +1,8 @@
 /**
  * Driver dell'inverter Huawei (spec §3.1): un unico ciclo sequenziale ogni 10 s.
  * - ogni tick: gruppo "fast" (potenze) + consumo della casa;
- * - ogni 6 tick (1 min): gruppo "minute" (stringhe, SOC, stati...) + scostamento stringhe;
+ * - ogni 6 tick (1 min): gruppo "minute" (stringhe, SOC, stati...) + scostamento stringhe
+ *   + impostazioni della batteria (ogni cambio diventa un evento);
  * - ogni 30 tick (5 min): contatori di energia.
  * Connessione persistente, riconnessione con backoff esponenziale 1 s → 60 s.
  */
@@ -14,10 +15,10 @@ import { housePower, stringDeviation, stringPowers } from '../../compute/derived
 import type { Driver, DriverStatus } from '../types.js';
 import { ModbusTcpClient } from './modbus-tcp.js';
 import {
+  BATTERY_SETTINGS_REGISTERS,
   DERIVED_METRICS,
   REGISTERS,
   SETTINGS_REGISTERS,
-  WORKING_MODE,
   decode,
   decodeBlock,
   labelFor,
@@ -41,6 +42,8 @@ export class HuaweiDriver implements Driver {
   private backoffMs = 1000;
   private nextConnectAt = 0;
   private settingsRead = false;
+  private capacityKwh: number | undefined;
+  private readonly settingsPlan: ReadBlock[] = planReads(BATTERY_SETTINGS_REGISTERS);
   private lastSuccess: number | null = null;
   private lastError: string | null = null;
   private readonly log;
@@ -67,7 +70,7 @@ export class HuaweiDriver implements Driver {
       code: this.code,
       driver: 'huawei-modbus',
       name: this.name,
-      metrics: [...REGISTERS.map((r) => r.metric), ...DERIVED_METRICS],
+      metrics: [...REGISTERS.map((r) => r.metric), ...BATTERY_SETTINGS_REGISTERS.map((r) => r.metric), ...DERIVED_METRICS],
     };
   }
 
@@ -118,6 +121,7 @@ export class HuaweiDriver implements Driver {
       if (n % 6 === 0) {
         await this.readGroup('minute', t);
         this.computeStrings(t);
+        await this.readBatterySettings(t);
       }
       if (n % 30 === 0) await this.readGroup('counter', t);
       this.lastSuccess = Date.now();
@@ -192,32 +196,57 @@ export class HuaweiDriver implements Driver {
     if (dev !== null) this.store.record(metricKey(this.code, 'string_deviation'), t, round(dev, 2));
   }
 
-  /** Impostazioni della batteria: lette una volta, mostrate nell'interfaccia (spec §3.1). */
+  /** Capacità della batteria: letta una volta alla connessione (spec §3.1). */
   private async readSettings(): Promise<void> {
     const s = SETTINGS_REGISTERS;
-    const read = async (address: number, type: 'U16' | 'U32' | 'I16' | 'I32') =>
-      decode(type, await this.client.readHoldingRegisters(address, regLength(type)));
     try {
-      const capacityWh = await read(s.ratedCapacityWh.address, s.ratedCapacityWh.type);
-      const maxSoc = (await read(s.maxSoc.address, s.maxSoc.type)) / s.maxSoc.gain;
-      const minSoc = (await read(s.minSoc.address, s.minSoc.type)) / s.minSoc.gain;
-      const mode = await read(s.workingMode.address, s.workingMode.type);
-      const capacityKwh = this.cfg.battery_capacity_kwh ?? (capacityWh > 0 ? capacityWh / 1000 : undefined);
-      this.store.setInfo(`${this.code}.battery`, {
-        capacityKwh,
-        maxSoc,
-        minSoc,
-        workingMode: mode,
-        workingModeLabel: WORKING_MODE[mode] ?? `Sconosciuta (${mode})`,
-      });
+      const regs = await this.client.readHoldingRegisters(s.ratedCapacityWh.address, regLength(s.ratedCapacityWh.type));
+      const capacityWh = decode(s.ratedCapacityWh.type, regs);
+      this.capacityKwh = this.cfg.battery_capacity_kwh ?? (capacityWh > 0 ? capacityWh / 1000 : undefined);
       this.settingsRead = true;
     } catch (err) {
       // Non bloccante: si riprova alla prossima connessione.
-      this.log.warnThrottled('settings', 'lettura impostazioni batteria fallita', err);
-      if (this.cfg.battery_capacity_kwh) {
-        this.store.setInfo(`${this.code}.battery`, { capacityKwh: this.cfg.battery_capacity_kwh });
-      }
+      this.log.warnThrottled('settings', 'lettura capacità batteria fallita', err);
+      this.capacityKwh = this.cfg.battery_capacity_kwh;
     }
+    this.updateBatteryInfo();
+  }
+
+  /**
+   * SOC massimo, SOC minimo e modalità di lavoro, ogni minuto. Lo store registra un evento solo
+   * al cambio; qui si scrive anche nel log, con il valore precedente.
+   */
+  private async readBatterySettings(t: number): Promise<void> {
+    try {
+      for (const block of this.settingsPlan) {
+        const regs = await this.client.readHoldingRegisters(block.address, block.quantity);
+        for (const { reg, value } of decodeBlock(block, regs)) {
+          const key = metricKey(this.code, reg.metric.code);
+          const prev = this.store.getLive(key);
+          const label = labelFor(reg.metric.code, value);
+          if (this.store.record(key, t, value, { label }) && prev && prev.v !== value) {
+            this.log.warn(`impostazione cambiata: ${reg.metric.name} ${prev.label ?? prev.v} → ${label}`);
+          }
+        }
+      }
+    } catch (err) {
+      // Non bloccante: i dati di potenza ed energia continuano ad arrivare.
+      this.log.warnThrottled('battery-settings', 'lettura impostazioni batteria fallita', err);
+    }
+    this.updateBatteryInfo();
+  }
+
+  /** Impostazioni della batteria per l'interfaccia (vista Impianto). */
+  private updateBatteryInfo(): void {
+    const get = (code: string) => this.store.getLive(metricKey(this.code, code))?.v;
+    const mode = get('battery_working_mode');
+    this.store.setInfo(`${this.code}.battery`, {
+      capacityKwh: this.capacityKwh,
+      maxSoc: get('battery_max_soc'),
+      minSoc: get('battery_min_soc'),
+      workingMode: mode,
+      workingModeLabel: mode === undefined ? undefined : labelFor('battery_working_mode', mode),
+    });
   }
 }
 

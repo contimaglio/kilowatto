@@ -136,3 +136,10 @@ Formato: decisione, poi motivazione.
 - fstab con `nofail` (il Pi deve partire anche senza SSD). I bind mount di `DATA_DIR` nel compose usano la sintassi lunga con `create_host_path: false`: se la cartella manca (SSD non montato) Docker non avvia i container di kilowatto, invece di creare la cartella sulla SD dove Postgres inizializzerebbe un DB vuoto, nascondendo il guasto.
 - Scartato `RequiresMountsFor=/mnt/ssd` su docker.service (prima proposta): blocca tutti i container, e sul Pi gira anche AdGuard, il DNS di casa. Un guasto dell'SSD non deve lasciare la casa senza rete.
 - Conseguenza: alla prima installazione `<DATA_DIR>/postgres` va creata a mano (README §2).
+
+## Impostazioni della batteria rilette ogni minuto (2026-12-21)
+- Il 21/12 "End-of-discharge SOC" (47082) è risultato a 0% invece di 5%. L'utente l'ha riportato a 5%: la scarica si è fermata alle 22:11:10 ed è ripartita alle 22:12:00, quindi il valore è stato riscritto a 0% entro un minuto. kilowatto non scrive registri, e sulla LAN l'inverter espone solo la 6607: l'origine più probabile è il cloud FusionSolar (account dell'installatore o configurazione dell'impianto). L'utente non ha Home Assistant né servizi di gestione della batteria.
+- 47081, 47082 e 47086 diventano metriche di stato lette ogni minuto: l'evento nel DB c'è solo al cambio (lo store già lo fa per gli stati, e il seed dal DB evita doppioni dopo un riavvio). Non serve una tabella nuova, e i cambi compaiono già negli eventi della vista Impianto. Il log dei cambi è a livello warn, così si vede anche con il livello di default.
+- Lettura separata dal gruppo "minute", con un try/catch suo: se un firmware rifiutasse quei registri, l'acquisizione dei dati non si deve fermare.
+- Costo: 2 richieste Modbus in più al minuto (47081–47082 in un blocco, 47086 da solo).
+- Nessuna notifica Telegram al cambio: non richiesta.

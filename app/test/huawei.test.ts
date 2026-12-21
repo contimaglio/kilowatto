@@ -185,4 +185,46 @@ describe('HuaweiDriver', () => {
     expect(store.getLive('inverter.inverter_status')?.label).toBe('In rete (0x0200)');
     expect(driver.status().lastSuccess).not.toBeNull();
   });
+
+  it('rilegge le impostazioni della batteria ogni minuto e registra solo i cambi', async () => {
+    const bank: RegisterBank = new Map();
+    set32(bank, 37758, 5000);
+    bank.set(47081, 1000).set(47082, 50).set(47086, 2);
+    const srv = await startFakeServer(bank);
+    cleanup.push(srv.close);
+    const cfg: HuaweiDeviceConfig = {
+      code: 'inverter',
+      driver: 'huawei-modbus',
+      name: 'Inverter',
+      host: '127.0.0.1',
+      port: srv.port,
+      unit_id: 0,
+      timeout_ms: 1000,
+      connect_delay_ms: 0,
+      request_delay_ms: 0,
+    };
+    const tmp = new HuaweiDriver(cfg, memoryStore([]), alerts);
+    const store = memoryStore([tmp.registration()]);
+    const driver = new HuaweiDriver(cfg, store, alerts);
+    cleanup.push(() => void driver.stop());
+    const t0 = Date.parse('2026-12-21T21:00:00Z');
+    const runMinute = async (t: number) => {
+      for (let i = 0; i < 6; i++) await driver.runTick(t + i * 10_000);
+    };
+    await runMinute(t0);
+    expect(store.getLive('inverter.battery_min_soc')).toMatchObject({ v: 5, label: '5 %' });
+    expect(store.getLive('inverter.battery_working_mode')?.label).toBe('Massimo autoconsumo');
+    expect(store.infoSnapshot()['inverter.battery']).toMatchObject({ capacityKwh: 5, maxSoc: 100, minSoc: 5, workingModeLabel: 'Massimo autoconsumo' });
+    const events = () => (store as unknown as { events: Array<{ v: number }> }).events;
+    const before = events().length;
+
+    await runMinute(t0 + 60_000); // invariato: nessun nuovo evento
+    expect(events().length).toBe(before);
+
+    bank.set(47082, 0); // qualcuno porta il minimo a 0 %
+    await runMinute(t0 + 120_000);
+    expect(events().length).toBe(before + 1);
+    expect(events().at(-1)?.v).toBe(0);
+    expect(store.infoSnapshot()['inverter.battery']).toMatchObject({ minSoc: 0 });
+  });
 });

@@ -153,7 +153,7 @@ export class Store extends EventEmitter<{ sample: [SampleEvent] }> {
     return Object.fromEntries(this.live);
   }
 
-  /** Informazioni statiche (es. impostazioni della batteria lette all'avvio). */
+  /** Informazioni per l'interfaccia (es. capacità e impostazioni della batteria). */
   setInfo(key: string, value: unknown): void {
     this.info.set(key, value);
   }

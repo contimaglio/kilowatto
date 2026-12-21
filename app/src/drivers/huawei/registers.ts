@@ -103,13 +103,21 @@ export const DERIVED_METRICS: MetricDef[] = [
   { code: 'string_deviation', name: 'Scostamento tra le stringhe', unit: '%', kind: 'gauge', agg: 'avg', min: 0, max: 100 },
 ];
 
-/** Registri letti una sola volta alla connessione (impostazioni, non serie storiche). */
+/** Registri letti una sola volta alla connessione. */
 export const SETTINGS_REGISTERS = {
   ratedCapacityWh: { address: 37758, type: 'U32' as RegType },
-  maxSoc: { address: 47081, type: 'U16' as RegType, gain: 10 },
-  minSoc: { address: 47082, type: 'U16' as RegType, gain: 10 },
-  workingMode: { address: 47086, type: 'U16' as RegType },
 };
+
+/**
+ * Impostazioni della batteria, rilette ogni minuto. Sono metriche di stato: nel DB finisce
+ * un evento solo quando il valore cambia, così si vede quando (e quanto spesso) qualcuno le modifica.
+ * Lette a parte rispetto al gruppo "minute": un errore qui non deve fermare l'acquisizione.
+ */
+export const BATTERY_SETTINGS_REGISTERS: RegisterDef[] = [
+  { address: 47081, type: 'U16', gain: 10, group: 'minute', metric: { code: 'battery_max_soc', name: 'SOC massimo impostato', unit: '%', kind: 'state', agg: 'none', min: 0, max: 100 } },
+  { address: 47082, type: 'U16', gain: 10, group: 'minute', metric: { code: 'battery_min_soc', name: 'SOC minimo impostato (End-of-discharge)', unit: '%', kind: 'state', agg: 'none', min: 0, max: 100 } },
+  { address: 47086, type: 'U16', gain: 1, group: 'minute', metric: state('battery_working_mode', 'Modalità di lavoro batteria') },
+];
 
 export interface ReadBlock {
   address: number;
@@ -203,6 +211,8 @@ const hex = (v: number) => '0x' + v.toString(16).padStart(4, '0').toUpperCase();
 export function labelFor(code: string, value: number): string {
   if (code === 'inverter_status') return `${INVERTER_STATUS[value] ?? 'Stato sconosciuto'} (${hex(value)})`;
   if (code === 'battery_status') return `${BATTERY_STATUS[value] ?? 'Stato sconosciuto'} (${hex(value)})`;
+  if (code === 'battery_working_mode') return WORKING_MODE[value] ?? `Sconosciuta (${value})`;
+  if (code === 'battery_min_soc' || code === 'battery_max_soc') return `${value} %`;
   if (code.startsWith('alarm_')) {
     if (value === 0) return 'Nessun allarme';
     const bits: number[] = [];
