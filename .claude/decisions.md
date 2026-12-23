@@ -143,3 +143,10 @@ Formato: decisione, poi motivazione.
 - Lettura separata dal gruppo "minute", con un try/catch suo: se un firmware rifiutasse quei registri, l'acquisizione dei dati non si deve fermare.
 - Costo: 2 richieste Modbus in più al minuto (47081–47082 in un blocco, 47086 da solo).
 - Nessuna notifica Telegram al cambio: non richiesta.
+
+## Zoom sui grafici temporali (2026-12-23)
+- Richiesta dell'utente: trascinamento orizzontale = zoom X, verticale = zoom Y, mai insieme; doppio clic = reset. Si usa la selezione di uPlot con `drag: { x: true, y: true, uni: Infinity, dist: 8, setScale: false }`: con `uni` infinito uPlot sceglie sempre una sola direzione, quella prevalente; sotto 8 px resta un clic. Le scale si impostano a mano nell'hook `setSelect`.
+- Lo zoom Y passa dalla funzione `range` della scala y: così resta anche quando poi si zooma in X (altrimenti uPlot riadatterebbe y ai dati visibili).
+- Lo stato dello zoom vive nel componente, fuori da uPlot: sopravvive alle ricostruzioni (aggiornamento ogni 60 s nel dettaglio, cambio tema). Si azzera se cambia l'unità, se la durata dell'intervallo cambia più del 20 % o se il nuovo intervallo si sovrappone al vecchio per meno della metà (cambio di giorno o di periodo).
+- Pulsante "Azzera zoom" nell'intestazione quando lo zoom è attivo: rende la funzione visibile e serve dove il doppio clic non è comodo. Su touch uPlot non gestisce il trascinamento, quindi lì lo zoom non c'è.
+- Solo per i grafici temporali (Chart.svelte); barre e dispersione restano come sono.

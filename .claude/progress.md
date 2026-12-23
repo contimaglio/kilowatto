@@ -126,3 +126,10 @@ Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dal
 - [x] Test e typecheck
 - [x] specs, decisions
 - [ ] Sul Pi: git pull, up --build; controllare gli eventi nella vista Impianto
+
+## Zoom sui grafici temporali (2026-12-23)
+- [x] Chart.svelte: trascinamento orizzontale = zoom X, verticale = zoom Y (mai insieme), doppio clic = reset
+- [x] Zoom conservato quando il grafico si ricostruisce (aggiornamenti, tema); azzerato se cambia periodo o unità
+- [x] Pulsante "Azzera zoom" visibile quando lo zoom è attivo (serve anche su touch)
+- [x] svelte-check, verifica nel browser
+- [x] decisions

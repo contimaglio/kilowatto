@@ -2,6 +2,8 @@
   /**
    * Grafico temporale (linee/aree) basato su uPlot. Un solo asse y.
    * Crosshair + tooltip con tutte le serie, legenda, vista tabella.
+   * Zoom: trascinando in orizzontale si restringe l'asse X, in verticale l'asse Y (mai insieme);
+   * doppio clic o "Azzera zoom" per tornare alla vista intera.
    */
   import uPlot from 'uplot';
   import 'uplot/dist/uPlot.min.css';
@@ -45,6 +47,66 @@
   let showTable = $state(false);
   let plot: uPlot | null = null;
   onDestroy(() => plot?.destroy());
+
+  // --- Zoom ---
+  // Fuori da uPlot, così sopravvive alle ricostruzioni del grafico (aggiornamenti dei dati, tema).
+  type Range = [number, number];
+  let zoomX: Range | null = null; // secondi (scala x di uPlot)
+  let zoomY: Range | null = null;
+  let zoomed = $state(false);
+  let zoomDomain: { from: number; to: number; unit: string | null } | null = null;
+
+  function resetZoom(): void {
+    zoomX = zoomY = null;
+    zoomed = false;
+  }
+
+  /**
+   * Lo zoom resta se i nuovi dati coprono più o meno lo stesso intervallo (aggiornamenti, finestre
+   * che scorrono); si azzera se cambiano periodo o unità, perché la vista zoomata non avrebbe più senso.
+   */
+  function keepZoomFor(from: number, to: number): void {
+    const d = zoomDomain;
+    zoomDomain = { from, to, unit };
+    if (!d || (!zoomX && !zoomY)) return;
+    const span = to - from;
+    const oldSpan = d.to - d.from;
+    const sameSpan = oldSpan > 0 && Math.abs(span - oldSpan) / oldSpan < 0.2;
+    // finestra che scorre: i due intervalli si sovrappongono per più di metà; giorno diverso: no
+    const sameWindow = Math.min(to, d.to) - Math.max(from, d.from) > oldSpan / 2;
+    const zoomVisible = !zoomX || (zoomX[1] > from && zoomX[0] < to);
+    if (d.unit !== unit || !sameSpan || !sameWindow || !zoomVisible) resetZoom();
+  }
+
+  function zoomPlugin(): uPlot.Plugin {
+    return {
+      hooks: {
+        setSelect: (u) => {
+          const { left, top, width, height } = u.select;
+          if (width <= 0 || height <= 0) return;
+          // uPlot estende la selezione a tutta l'altezza per lo zoom X e a tutta la larghezza per lo zoom Y.
+          const fullHeight = height >= u.over.clientHeight - 1;
+          const fullWidth = width >= u.over.clientWidth - 1;
+          if (fullHeight && !fullWidth) {
+            zoomX = [u.posToVal(left, 'x'), u.posToVal(left + width, 'x')];
+            u.setScale('x', { min: zoomX[0], max: zoomX[1] });
+          } else if (fullWidth && !fullHeight) {
+            zoomY = [u.posToVal(top + height, 'y'), u.posToVal(top, 'y')];
+            u.setScale('y', { min: zoomY[0], max: zoomY[1] });
+          }
+          zoomed = zoomX !== null || zoomY !== null;
+          u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
+        },
+      },
+    };
+  }
+
+  function unzoom(): void {
+    resetZoom();
+    if (!plot) return;
+    const xs = plot.data[0];
+    if (xs.length) plot.setScale('x', { min: xs[0]!, max: xs[xs.length - 1]! });
+  }
 
   const hasData = $derived(x.length > 0 && series.some((s) => s.values.some((v) => v !== null)));
 
@@ -135,11 +197,23 @@
       tzDate: (ts) => uPlot.tzDate(new Date(ts * 1000), TZ),
       fmtDate: (tpl) => uPlot.fmtDate(tpl, IT_NAMES),
       legend: { show: false },
-      cursor: { points: { size: 8, width: 2 }, drag: { x: false, y: false } },
+      cursor: {
+        points: { size: 8, width: 2 },
+        // x e y attivi con `uni` infinito: uPlot sceglie una sola direzione, quella prevalente.
+        // dist: sotto 8 px non è un trascinamento (un clic resta un clic).
+        drag: { x: true, y: true, uni: Infinity, dist: 8, setScale: false },
+        bind: {
+          dblclick: () => () => {
+            unzoom();
+            return null;
+          },
+        },
+      },
       scales: {
         x: { time: true },
         y: {
           range: (_u, min, max) => {
+            if (zoomY) return zoomY;
             const lo = yMin !== undefined ? Math.min(yMin, min) : min;
             const hi = yMax !== undefined ? yMax : Math.max(max, threshold ? threshold.value * 1.05 : max);
             const pad = (hi - lo) * 0.05 || 1;
@@ -175,10 +249,13 @@
         }),
       ],
       bands: stacked ? series.slice(1).map((_s, i) => ({ series: [i + 2, i + 1] as [number, number] })) : [],
-      plugins: [tooltipPlugin(), thresholdPlugin()],
+      plugins: [tooltipPlugin(), thresholdPlugin(), zoomPlugin()],
     };
-    const data = [x.map((t) => t / 1000), ...values] as uPlot.AlignedData;
+    const xs = x.map((t) => t / 1000);
+    keepZoomFor(xs[0]!, xs[xs.length - 1]!);
+    const data = [xs, ...values] as uPlot.AlignedData;
     plot = new uPlot(opts, data, container);
+    if (zoomX) plot.setScale('x', { min: zoomX[0], max: zoomX[1] });
   }
 
   // La larghezza conta solo per passare da 0 a >0: i ridimensionamenti passano da setSize.
@@ -200,7 +277,12 @@
       <h2>{title}</h2>
       {#if subtitle}<div class="muted small">{subtitle}</div>{/if}
     </div>
-    <button class="btn small" aria-pressed={showTable} onclick={() => (showTable = !showTable)}>Tabella</button>
+    <div class="actions">
+      {#if zoomed}
+        <button class="btn small" onclick={unzoom} title="Anche con doppio clic sul grafico">Azzera zoom</button>
+      {/if}
+      <button class="btn small" aria-pressed={showTable} onclick={() => (showTable = !showTable)}>Tabella</button>
+    </div>
   </div>
   {#if series.length > 1}
     <ul class="legend">
@@ -269,7 +351,14 @@
     overflow: auto;
     margin-top: 8px;
   }
+  .actions {
+    display: flex;
+    gap: 6px;
+  }
   :global(.u-over) {
     cursor: crosshair;
+  }
+  :global(.u-select) {
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
   }
 </style>
