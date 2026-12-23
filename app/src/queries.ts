@@ -151,9 +151,11 @@ export class QueryService {
       'SELECT time AS t, metric_id, value, label FROM event WHERE time >= $1 AND time <= $2 ORDER BY time DESC LIMIT 500',
       [new Date(from), new Date(to)],
     );
-    return res.rows.map((r) => {
+    // Eventi di metriche non più acquisite (es. le impostazioni della batteria lette per qualche
+    // giorno ogni minuto): restano nel DB ma non si mostrano.
+    return res.rows.flatMap((r) => {
       const m = this.registry.byMetricId(r.metric_id);
-      return { t: r.t.getTime(), key: m?.key ?? String(r.metric_id), name: m?.def.name ?? '?', value: r.value, label: r.label };
+      return m ? [{ t: r.t.getTime(), key: m.key, name: m.def.name, value: r.value, label: r.label }] : [];
     });
   }
 

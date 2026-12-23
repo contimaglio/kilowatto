@@ -159,7 +159,7 @@ Basta che risponda su `http://<ip>/rpc/Refoss.Status.Get`. Imposta `REFOSS_HOST`
 **Alert attivi** (le soglie sono in `devices.yaml`):
 - prelievo dalla rete oltre 3,5 kW, con l'elenco dei carichi accesi;
 - allarmi e stato anomalo dell'inverter;
-- scostamento tra le stringhe oltre il 10 % per 15 minuti;
+- scostamento tra le stringhe oltre il 60 % per 30 minuti (solo guasti grossi: un'ombra ricorrente su PV2 supera già il 50 %);
 - dispositivo offline;
 - backup fallito;
 - disco quasi pieno;

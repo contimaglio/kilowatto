@@ -150,3 +150,13 @@ Formato: decisione, poi motivazione.
 - Lo stato dello zoom vive nel componente, fuori da uPlot: sopravvive alle ricostruzioni (aggiornamento ogni 60 s nel dettaglio, cambio tema). Si azzera se cambia l'unità, se la durata dell'intervallo cambia più del 20 % o se il nuovo intervallo si sovrappone al vecchio per meno della metà (cambio di giorno o di periodo).
 - Pulsante "Azzera zoom" nell'intestazione quando lo zoom è attivo: rende la funzione visibile e serve dove il doppio clic non è comodo. Su touch uPlot non gestisce il trascinamento, quindi lì lo zoom non c'è.
 - Solo per i grafici temporali (Chart.svelte); barre e dispersione restano come sono.
+
+## Ritorno alla lettura unica delle impostazioni batteria (2026-12-23)
+- Il passaggio a 0% del 21/12 era una calibrazione del SOC fatta dall'inverter: minimo a 0%, scarica fino a 0%, carica dalla rete fino al 100%, e alle 00:36:30 del 22/12 il minimo è tornato da solo al 5%. Chiarita la causa, l'utente ha chiesto di togliere la rilettura ogni minuto: 47081, 47082 e 47086 si leggono di nuovo una volta alla connessione.
+- Gli eventi già salvati per `battery_max_soc`, `battery_min_soc` e `battery_working_mode` restano nel DB (nessuna cancellazione). `/api/events` salta gli eventi di metriche che il registro in memoria non conosce più, invece di mostrarli con nome "?".
+
+## Allarme stringhe sbilanciate: 60 % per 30 minuti (2026-12-23)
+- Con 10 %/15 min l'allarme scattava ogni giorno di sole (19, 21, 22, 23/12). Dati al minuto 19–23/12: il 20/12, nuvoloso, scostamento ≈ 2 % (pannelli e cablaggio equivalenti); con il sole diretto PV2 rende il 20–30 % in meno per ore, PV1 è più alta nel 84–100 % dei campioni. Le stringhe hanno lo stesso orientamento (§4.2), quindi è un'ombra ricorrente su PV2, non un guasto.
+- Periodo più lungo sopra soglia: >30 % fino a 48 min, >40 % fino a 27 min, >50 % fino a 8 min, >60 % mai oltre pochi minuti (picco 63,5 %). Nessuna soglia sotto il 50 % separa l'ombra da un guasto.
+- Scelta: 60 % per 30 min, solo config (nessun cambio di codice). Rileva i guasti grossi (stringa a zero, fusibile, connettore, metà stringa); un degrado lieve (un pannello, un diodo di bypass) non si vede più con questo allarme.
+- Rilevare i degradi lievi richiederebbe un confronto con il comportamento tipico (rapporto PV2/PV1 per ora o per giorno rispetto ai giorni precedenti): non fatto, da valutare con qualche settimana di dati. In primavera, con il sole più alto, l'ombra potrebbe sparire: allora si può riabbassare la soglia.

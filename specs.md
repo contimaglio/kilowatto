@@ -85,7 +85,7 @@ Mappa dei registri. I valori di esempio vengono dal test di lettura; tipi e gain
 Non si acquisiscono:
 - 32086 (efficienza): di notte vale 100 % e non è significativa;
 - 37107, 37117, 37118 (corrente, fattore di potenza e frequenza di rete): leggibili, ma non richiesti;
-- 47081, 47082, 47086 (SOC massimo, SOC minimo, modalità di lavoro della batteria): si rileggono ogni minuto come metriche di stato (`battery_max_soc`, `battery_min_soc`, `battery_working_mode`). Nel DB si registra un evento solo quando cambiano; i cambi compaiono negli eventi della vista Impianto e nel log (livello warn). Un errore di lettura su questi registri non ferma l'acquisizione. 37758 (capacità) si legge una volta alla connessione.
+- 47081, 47082, 47086 (impostazioni della batteria): non servono come serie storiche. Si leggono una volta all'avvio e si mostrano nell'interfaccia.
 
 > **Perché i contatori ogni 5 minuti e non una volta al giorno:** se l'unica lettura giornaliera fallisce si perde la giornata. Con letture frequenti i delta giornalieri e orari si calcolano in modo robusto con le continuous aggregate (§5.4). Lo spazio occupato è trascurabile.
 
@@ -194,7 +194,7 @@ Non si acquisiscono:
 - **Scostamento tra le stringhe** (le due stringhe sono identiche per numero di pannelli e orientamento):
   - `scostamento % = |P1 − P2| / max(P1, P2)`;
   - si calcola **solo** quando la potenza DC (32064) supera 500 W;
-  - **anomalia** se lo scostamento supera il 10 % per almeno 15 minuti di fila (soglie configurabili);
+  - **anomalia** se lo scostamento supera il 60 % per almeno 30 minuti di fila (soglie configurabili; in origine 10 % per 15 minuti, ma un'ombra ricorrente su PV2 la faceva scattare ogni giorno di sole);
   - nella diagnostica si distingue lo scostamento ricorrente agli stessi orari, tipico di un'ombra, da quello costante, tipico di un guasto o di sporcizia.
 - **Altro consumo** = media del minuto del consumo della casa − Σ medie dello stesso minuto dei sottocontatori (tutti i canali di Refoss e Shelly EM). Se un sottocontatore non ha letture nel minuto si usa l'ultima, purché non più vecchia di 2 min; altrimenti il minuto non viene calcolato. Il taglio a 0 si applica solo al risultato.
 

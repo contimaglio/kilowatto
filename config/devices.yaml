@@ -85,8 +85,12 @@ alerts:
     release_sec: 60
   strings:
     min_pv_w: 500
-    deviation_pct: 10
-    duration_min: 15
+    # Dati 19–23/12: con il sole diretto PV2 rende il 20–30 % in meno per ore (ombra
+    # ricorrente) e lo scostamento arriva al 63 %, ma sopra il 50 % resta al massimo 8 min.
+    # Con 10 %/15 min scattava ogni giorno di sole: ora l'allarme è solo per i guasti grossi
+    # (stringa spenta, fusibile, connettore, metà stringa persa).
+    deviation_pct: 60
+    duration_min: 30
   offline:
     polling_min: 10      # inverter e Shelly EM
     push_intervals: 3    # H&T: 3 × expected_interval_min = 30 min

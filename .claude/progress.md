@@ -125,7 +125,7 @@ Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dal
 - [x] Info batteria nell'interfaccia aggiornata a ogni lettura; log info al cambio
 - [x] Test e typecheck
 - [x] specs, decisions
-- [ ] Sul Pi: git pull, up --build; controllare gli eventi nella vista Impianto
+- [x] Sul Pi: git pull, up --build; controllare gli eventi nella vista Impianto (la calibrazione si è vista negli eventi)
 
 ## Zoom sui grafici temporali (2026-12-23)
 - [x] Chart.svelte: trascinamento orizzontale = zoom X, verticale = zoom Y (mai insieme), doppio clic = reset
@@ -133,3 +133,16 @@ Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dal
 - [x] Pulsante "Azzera zoom" visibile quando lo zoom è attivo (serve anche su touch)
 - [x] svelte-check, verifica nel browser
 - [x] decisions
+
+## Ritorno alla lettura unica delle impostazioni batteria (2026-12-23)
+- [x] driver.ts, registers.ts, store.ts, test riportati allo stato precedente a 44239de (la correzione 32066 resta)
+- [x] Eventi di metriche non più registrate esclusi da /api/events (restano nel DB)
+- [x] specs, decisions
+- [x] Test e typecheck
+- [ ] Sul Pi: git pull, up --build
+
+## Allarme stringhe: meno falsi positivi (2026-12-23)
+- [x] Analisi di string_deviation al minuto (19–23/12) per scegliere la soglia
+- [x] devices.yaml: deviation_pct 60, duration_min 30; specs §4.2, README, decisions
+- [ ] Commit e push (su richiesta)
+- [ ] Sul Pi: git pull e `docker compose restart app` (config montata, letta all'avvio: niente --build)
