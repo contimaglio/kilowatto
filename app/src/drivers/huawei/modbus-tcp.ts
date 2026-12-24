@@ -80,7 +80,7 @@ export class ModbusTcpClient {
         reject(err);
       });
       sock.on('data', (chunk) => this.onData(typeof chunk === 'string' ? Buffer.from(chunk) : chunk));
-      sock.on('close', () => this.onClose());
+      sock.on('close', () => this.onClose(sock));
       sock.on('error', () => {
         /* gestito da 'close' */
       });
@@ -93,15 +93,18 @@ export class ModbusTcpClient {
     this.socket = null;
   }
 
-  /** Legge `quantity` holding register a partire da `address`. Restituisce i valori uint16 grezzi. */
-  readHoldingRegisters(address: number, quantity: number): Promise<number[]> {
-    const run = () => this.doRead(address, quantity);
+  /**
+   * Legge `quantity` holding register a partire da `address`. Restituisce i valori uint16 grezzi.
+   * `unitId` serve solo per interrogare un altro dispositivo sulla stessa connessione (SDongle).
+   */
+  readHoldingRegisters(address: number, quantity: number, unitId = this.opts.unitId): Promise<number[]> {
+    const run = () => this.doRead(address, quantity, unitId);
     const p = this.chain.then(run, run);
     this.chain = p.catch(() => undefined);
     return p;
   }
 
-  private async doRead(address: number, quantity: number): Promise<number[]> {
+  private async doRead(address: number, quantity: number, unitId: number): Promise<number[]> {
     if (!this.connected) throw new ModbusError('non connesso');
     if (quantity < 1 || quantity > 125) throw new ModbusError(`quantità non valida: ${quantity}`);
     this.tid = (this.tid + 1) & 0xffff;
@@ -110,7 +113,7 @@ export class ModbusTcpClient {
     req.writeUInt16BE(tid, 0); // transaction id
     req.writeUInt16BE(0, 2); // protocol id
     req.writeUInt16BE(6, 4); // lunghezza: unit id + PDU
-    req.writeUInt8(this.opts.unitId, 6);
+    req.writeUInt8(unitId, 6);
     req.writeUInt8(0x03, 7);
     req.writeUInt16BE(address, 8);
     req.writeUInt16BE(quantity, 10);
@@ -165,7 +168,9 @@ export class ModbusTcpClient {
     p.resolve(regs);
   }
 
-  private onClose(): void {
+  private onClose(sock: net.Socket): void {
+    // 'close' arriva in ritardo: se nel frattempo ci si è riconnessi, non deve toccare la connessione nuova.
+    if (this.socket !== null && this.socket !== sock) return;
     this.socket = null;
     const p = this.pending;
     if (p) {

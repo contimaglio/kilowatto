@@ -81,6 +81,11 @@ Mappa dei registri. I valori di esempio vengono dal test di lettura; tipi e gain
 | 32089 | Stato inverter | U16 | — | enum | 0x0200 (in rete) | 1 min, salvato quando cambia |
 | 32008–32010 | Allarmi 1–3 | U16 | — | bitfield | 0 | 1 min, salvato quando cambia |
 | 37762 | Stato batteria | U16 | — | enum | 0x0002 (in funzione) | 1 min, salvato quando cambia |
+| 37022 | Temperatura batteria | I16 | 10 | °C | da verificare | 1 min, facoltativo |
+| 35127 | Connessione al cloud (valori non pubblicati da Huawei) | U16 | — | enum | da verificare | 1 min, facoltativo, salvato quando cambia |
+| 35104 | Segnale Wi-Fi, sulla **SDongle** (`dongle_unit_id`, di solito 100): da −100 a 0; 0x7FFF scollegato, 0x7FFE autenticazione fallita | I16 | 1 | dBm | da verificare | 1 min, facoltativo |
+
+I registri facoltativi si leggono per ultimi e un loro errore non ferma l'acquisizione: si riprova dopo 5 min, poi a intervalli raddoppiati fino a 1 h. Elenco completo dei registri documentati: `docs/registri-sun2000.md`.
 
 Non si acquisiscono:
 - 32086 (efficienza): di notte vale 100 % e non è significativa;

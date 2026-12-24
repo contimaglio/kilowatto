@@ -160,3 +160,9 @@ Formato: decisione, poi motivazione.
 - Periodo più lungo sopra soglia: >30 % fino a 48 min, >40 % fino a 27 min, >50 % fino a 8 min, >60 % mai oltre pochi minuti (picco 63,5 %). Nessuna soglia sotto il 50 % separa l'ombra da un guasto.
 - Scelta: 60 % per 30 min, solo config (nessun cambio di codice). Rileva i guasti grossi (stringa a zero, fusibile, connettore, metà stringa); un degrado lieve (un pannello, un diodo di bypass) non si vede più con questo allarme.
 - Rilevare i degradi lievi richiederebbe un confronto con il comportamento tipico (rapporto PV2/PV1 per ora o per giorno rispetto ai giorni precedenti): non fatto, da valutare con qualche settimana di dati. In primavera, con il sole più alto, l'ombra potrebbe sparire: allora si può riabbassare la soglia.
+
+## Cloud, Wi-Fi e temperatura della batteria (2026-12-24)
+- 37022 (temperatura), 35127 (stato del sistema di gestione) e 35104 (segnale Wi-Fi, sulla SDongle con unit id 100) sono letture **facoltative**: per ultime nel tick, ciascuna con il suo try/catch e attesa crescente (5 min → 1 h). Perché: non sono verificate su questo impianto e la Dongle potrebbe non rispondere dalla porta 6607; un timeout costa la connessione, quindi non va ripetuto ogni minuto.
+- Nessun alert Telegram per il cloud scollegato: scelta dell'utente. Il 35127 si mostra nella vista Impianto e i cambi finiscono tra gli eventi.
+- 35104: da −100 a 0 è il segnale, 0x7FFF scollegato, 0x7FFE autenticazione fallita (documento Huawei della SDongleA); 0x7FFC e 0x7FFD vengono da huawei-solar-lib.
+- Corretto un bug del client Modbus: l'evento 'close' del vecchio socket, arrivando dopo la riconnessione, azzerava la connessione nuova ("non connesso" al tick dopo un timeout).

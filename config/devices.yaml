@@ -14,6 +14,7 @@ devices:
     port: ${INVERTER_PORT:-6607}
     unit_id: ${INVERTER_UNIT_ID:-0}
     # battery_capacity_kwh: 5   # se assente si legge dal registro 37758
+    dongle_unit_id: 100   # SDongle, per il segnale Wi-Fi; togliere la riga se non risponde
 
   - code: refoss
     driver: refoss-em06p

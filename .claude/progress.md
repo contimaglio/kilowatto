@@ -144,5 +144,15 @@ Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dal
 ## Allarme stringhe: meno falsi positivi (2026-12-23)
 - [x] Analisi di string_deviation al minuto (19–23/12) per scegliere la soglia
 - [x] devices.yaml: deviation_pct 60, duration_min 30; specs §4.2, README, decisions
-- [ ] Commit e push (su richiesta)
+- [x] Commit e push (5d3edf2)
 - [ ] Sul Pi: git pull e `docker compose restart app` (config montata, letta all'avvio: niente --build)
+
+## Cloud scollegato, segnale Wi-Fi, temperatura della batteria (2026-12-24)
+- [x] docs/registri-sun2000.md: lista dei registri da documentazione Huawei e huawei-solar-lib
+- [x] Letture facoltative isolate nel driver: 37022 (temp. batteria), 35127 (cloud), 35104 sulla SDongle (Wi-Fi)
+- [x] Alert Telegram `cloud`: fatto e poi tolto, l'utente non lo vuole
+- [x] Vista Impianto: temperatura batteria, Wi-Fi, cloud
+- [x] Test, typecheck, build
+- [x] specs, README, decisions
+- [x] Commit e push
+- [ ] Sul Pi: git pull, up --build; verificare che la Dongle risponda (unit 100)

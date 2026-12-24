@@ -23,6 +23,8 @@ const huaweiDevice = z.object({
   request_delay_ms: intLike.default(50),
   /** Capacità nominale della batteria (kWh). Se assente si legge dal registro 37758. */
   battery_capacity_kwh: numLike.positive().optional(),
+  /** Unit id della SDongle, per il segnale Wi-Fi (35104). Se assente non si legge. */
+  dongle_unit_id: intLike.min(0).max(255).optional(),
 });
 
 const shellyEmChannel = z.object({

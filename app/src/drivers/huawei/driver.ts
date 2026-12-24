@@ -2,7 +2,8 @@
  * Driver dell'inverter Huawei (spec §3.1): un unico ciclo sequenziale ogni 10 s.
  * - ogni tick: gruppo "fast" (potenze) + consumo della casa;
  * - ogni 6 tick (1 min): gruppo "minute" (stringhe, SOC, stati...) + scostamento stringhe;
- * - ogni 30 tick (5 min): contatori di energia.
+ * - ogni 30 tick (5 min): contatori di energia;
+ * - ogni 6 tick, per ultime: letture facoltative (temperatura batteria, cloud, Wi-Fi), isolate dalle altre.
  * Connessione persistente, riconnessione con backoff esponenziale 1 s → 60 s.
  */
 import type { HuaweiDeviceConfig, AlertsConfig } from '../../config.js';
@@ -17,6 +18,9 @@ import {
   DERIVED_METRICS,
   REGISTERS,
   SETTINGS_REGISTERS,
+  WIFI_CONNECTED,
+  WIFI_METRICS,
+  WIFI_REGISTER,
   WORKING_MODE,
   decode,
   decodeBlock,
@@ -28,6 +32,9 @@ import {
 } from './registers.js';
 
 const TICK_MS = 10_000;
+/** Attesa dopo una lettura facoltativa fallita: raddoppia a ogni errore, fino al massimo. */
+const OPTIONAL_RETRY_MS = 5 * 60_000;
+const OPTIONAL_RETRY_MAX_MS = 60 * 60_000;
 
 export class HuaweiDriver implements Driver {
   readonly code: string;
@@ -41,6 +48,7 @@ export class HuaweiDriver implements Driver {
   private backoffMs = 1000;
   private nextConnectAt = 0;
   private settingsRead = false;
+  private optionalFailures = new Map<string, { count: number; retryAt: number }>();
   private lastSuccess: number | null = null;
   private lastError: string | null = null;
   private readonly log;
@@ -59,6 +67,7 @@ export class HuaweiDriver implements Driver {
       fast: planReads(REGISTERS.filter((r) => r.group === 'fast')),
       minute: planReads(REGISTERS.filter((r) => r.group === 'minute')),
       counter: planReads(REGISTERS.filter((r) => r.group === 'counter')),
+      optional: planReads(REGISTERS.filter((r) => r.group === 'optional')),
     };
   }
 
@@ -67,7 +76,7 @@ export class HuaweiDriver implements Driver {
       code: this.code,
       driver: 'huawei-modbus',
       name: this.name,
-      metrics: [...REGISTERS.map((r) => r.metric), ...DERIVED_METRICS],
+      metrics: [...REGISTERS.map((r) => r.metric), ...WIFI_METRICS, ...DERIVED_METRICS],
     };
   }
 
@@ -123,6 +132,7 @@ export class HuaweiDriver implements Driver {
       this.lastSuccess = Date.now();
       this.lastError = null;
       this.backoffMs = 1000;
+      if (n % 6 === 0) await this.readOptional(t);
     } catch (err) {
       this.lastError = (err as Error).message;
       this.log.warnThrottled('read', 'lettura fallita', err);
@@ -153,17 +163,55 @@ export class HuaweiDriver implements Driver {
   }
 
   private async readGroup(group: RegGroup, t: number): Promise<void> {
-    for (const block of this.plans[group]) {
-      const regs = await this.client.readHoldingRegisters(block.address, block.quantity);
-      for (const { reg, value } of decodeBlock(block, regs)) {
-        const key = metricKey(this.code, reg.metric.code);
-        if (reg.metric.kind === 'state') {
-          this.store.record(key, t, value, { label: labelFor(reg.metric.code, value) });
-        } else {
-          this.store.record(key, t, round(value, 3));
-        }
+    for (const block of this.plans[group]) await this.readBlock(block, t);
+  }
+
+  private async readBlock(block: ReadBlock, t: number): Promise<void> {
+    const regs = await this.client.readHoldingRegisters(block.address, block.quantity);
+    for (const { reg, value } of decodeBlock(block, regs)) {
+      const key = metricKey(this.code, reg.metric.code);
+      if (reg.metric.kind === 'state') {
+        this.store.record(key, t, value, { label: labelFor(reg.metric.code, value) });
+      } else {
+        this.store.record(key, t, round(value, 3));
       }
     }
+  }
+
+  /** Letture che possono mancare su alcuni firmware o senza Dongle: non lanciano mai errori. */
+  private async readOptional(t: number): Promise<void> {
+    for (const block of this.plans.optional) {
+      await this.tryOptional(`registro ${block.address}`, t, () => this.readBlock(block, t));
+    }
+    const unit = this.cfg.dongle_unit_id;
+    if (unit !== undefined) {
+      await this.tryOptional(`Wi-Fi della Dongle (unit ${unit})`, t, () => this.readWifi(unit, t));
+    }
+  }
+
+  private async tryOptional(name: string, t: number, read: () => Promise<void>): Promise<void> {
+    const failed = this.optionalFailures.get(name);
+    // Un timeout precedente può aver chiuso la connessione: si riprova al prossimo minuto.
+    if (!this.client.connected || (failed && t < failed.retryAt)) return;
+    try {
+      await read();
+      this.optionalFailures.delete(name);
+    } catch (err) {
+      const count = (failed?.count ?? 0) + 1;
+      const wait = Math.min(OPTIONAL_RETRY_MS * 2 ** (count - 1), OPTIONAL_RETRY_MAX_MS);
+      this.optionalFailures.set(name, { count, retryAt: t + wait });
+      this.log.warnThrottled(`optional:${name}`, `${name}: lettura facoltativa fallita, nuovo tentativo tra ${wait / 60_000} min`, err);
+    }
+  }
+
+  private async readWifi(unitId: number, t: number): Promise<void> {
+    const { address, type } = WIFI_REGISTER;
+    const v = decode(type, await this.client.readHoldingRegisters(address, regLength(type), unitId));
+    const hasSignal = v >= -100 && v <= 0;
+    // Stato sempre come uint16, per i valori negativi fuori scala.
+    const status = hasSignal ? WIFI_CONNECTED : v & 0xffff;
+    if (hasSignal) this.store.record(metricKey(this.code, 'wifi_signal'), t, v);
+    this.store.record(metricKey(this.code, 'wifi_status'), t, status, { label: labelFor('wifi_status', status) });
   }
 
   private live(code: string, t: number, maxAgeMs: number): number | undefined {
