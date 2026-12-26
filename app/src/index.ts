@@ -18,6 +18,7 @@ import { ShellyEmDriver } from './drivers/shelly/em.js';
 import { RefossEm06pDriver } from './drivers/refoss/em06p.js';
 import { ShellyHtDriver } from './drivers/shelly/ht.js';
 import { ToscanaDriver } from './drivers/toscana/driver.js';
+import { InternetDriver } from './drivers/internet/driver.js';
 import { DerivedService } from './compute/derived-service.js';
 import { metricKey } from './metrics.js';
 import { TelegramNotifier } from './alerts/telegram.js';
@@ -90,6 +91,9 @@ async function main(): Promise<void> {
       }
       case 'toscana-cfr':
         drivers.push(new ToscanaDriver(d, store, cfg.alerts, cfg.timezone));
+        break;
+      case 'internet-dns':
+        drivers.push(new InternetDriver(d, store, cfg.alerts));
         break;
     }
   }

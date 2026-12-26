@@ -23,8 +23,6 @@ const huaweiDevice = z.object({
   request_delay_ms: intLike.default(50),
   /** Capacità nominale della batteria (kWh). Se assente si legge dal registro 37758. */
   battery_capacity_kwh: numLike.positive().optional(),
-  /** Unit id della SDongle, per il segnale Wi-Fi (35104). Se assente non si legge. */
-  dongle_unit_id: intLike.min(0).max(255).optional(),
 });
 
 const shellyEmChannel = z.object({
@@ -91,7 +89,20 @@ const toscanaDevice = z.object({
   timeout_ms: intLike.default(15000),
 });
 
-const deviceSchema = z.discriminatedUnion('driver', [huaweiDevice, shellyEmDevice, refossEm06pDevice, shellyHtDevice, toscanaDevice]);
+/** Qualità della connessione internet, misurata con richieste DNS via UDP. */
+const internetDevice = z.object({
+  code: z.string().min(1),
+  driver: z.literal('internet-dns'),
+  name: z.string(),
+  interval_sec: intLike.min(10).default(30),
+  timeout_ms: intLike.min(100).max(3000).default(2000),
+  /** Interrogati a turno: se uno solo non risponde, la linea non è considerata assente. */
+  servers: z.array(z.ipv4()).min(1).default(['1.1.1.1', '8.8.8.8']),
+  /** Nome richiesto: uno con una risposta corta e sempre in cache. */
+  query: z.string().regex(/^[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/i).default('dns.google'),
+});
+
+const deviceSchema = z.discriminatedUnion('driver', [huaweiDevice, shellyEmDevice, refossEm06pDevice, shellyHtDevice, toscanaDevice, internetDevice]);
 
 const DEFAULT_NORMAL_STATES = [
   0x0000, 0x0001, 0x0002, 0x0003, 0x0100, 0x0200, 0x0201, 0x0202, 0x0401, 0x0402, 0x0403, 0x0404, 0x0405,
@@ -156,6 +167,7 @@ export type ShellyEmDeviceConfig = z.infer<typeof shellyEmDevice>;
 export type RefossEm06pDeviceConfig = z.infer<typeof refossEm06pDevice>;
 export type ShellyHtDeviceConfig = z.infer<typeof shellyHtDevice>;
 export type ToscanaDeviceConfig = z.infer<typeof toscanaDevice>;
+export type InternetDeviceConfig = z.infer<typeof internetDevice>;
 export type DeviceConfig = z.infer<typeof deviceSchema>;
 export type AlertsConfig = z.infer<typeof alertsSchema>;
 export type FileConfig = z.infer<typeof fileSchema>;

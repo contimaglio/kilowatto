@@ -3,7 +3,7 @@
  * - ogni tick: gruppo "fast" (potenze) + consumo della casa;
  * - ogni 6 tick (1 min): gruppo "minute" (stringhe, SOC, stati...) + scostamento stringhe;
  * - ogni 30 tick (5 min): contatori di energia;
- * - ogni 6 tick, per ultime: letture facoltative (temperatura batteria, cloud, Wi-Fi), isolate dalle altre.
+ * - ogni 6 tick, per ultime: letture facoltative (temperatura batteria, cloud), isolate dalle altre.
  * Connessione persistente, riconnessione con backoff esponenziale 1 s → 60 s.
  */
 import type { HuaweiDeviceConfig, AlertsConfig } from '../../config.js';
@@ -18,9 +18,6 @@ import {
   DERIVED_METRICS,
   REGISTERS,
   SETTINGS_REGISTERS,
-  WIFI_CONNECTED,
-  WIFI_METRICS,
-  WIFI_REGISTER,
   WORKING_MODE,
   decode,
   decodeBlock,
@@ -76,7 +73,7 @@ export class HuaweiDriver implements Driver {
       code: this.code,
       driver: 'huawei-modbus',
       name: this.name,
-      metrics: [...REGISTERS.map((r) => r.metric), ...WIFI_METRICS, ...DERIVED_METRICS],
+      metrics: [...REGISTERS.map((r) => r.metric), ...DERIVED_METRICS],
     };
   }
 
@@ -178,14 +175,10 @@ export class HuaweiDriver implements Driver {
     }
   }
 
-  /** Letture che possono mancare su alcuni firmware o senza Dongle: non lanciano mai errori. */
+  /** Letture che possono mancare su alcuni firmware: non lanciano mai errori. */
   private async readOptional(t: number): Promise<void> {
     for (const block of this.plans.optional) {
       await this.tryOptional(`registro ${block.address}`, t, () => this.readBlock(block, t));
-    }
-    const unit = this.cfg.dongle_unit_id;
-    if (unit !== undefined) {
-      await this.tryOptional(`Wi-Fi della Dongle (unit ${unit})`, t, () => this.readWifi(unit, t));
     }
   }
 
@@ -202,16 +195,6 @@ export class HuaweiDriver implements Driver {
       this.optionalFailures.set(name, { count, retryAt: t + wait });
       this.log.warnThrottled(`optional:${name}`, `${name}: lettura facoltativa fallita, nuovo tentativo tra ${wait / 60_000} min`, err);
     }
-  }
-
-  private async readWifi(unitId: number, t: number): Promise<void> {
-    const { address, type } = WIFI_REGISTER;
-    const v = decode(type, await this.client.readHoldingRegisters(address, regLength(type), unitId));
-    const hasSignal = v >= -100 && v <= 0;
-    // Stato sempre come uint16, per i valori negativi fuori scala.
-    const status = hasSignal ? WIFI_CONNECTED : v & 0xffff;
-    if (hasSignal) this.store.record(metricKey(this.code, 'wifi_signal'), t, v);
-    this.store.record(metricKey(this.code, 'wifi_status'), t, status, { label: labelFor('wifi_status', status) });
   }
 
   private live(code: string, t: number, maxAgeMs: number): number | undefined {

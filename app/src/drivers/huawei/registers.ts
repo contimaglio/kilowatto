@@ -100,28 +100,6 @@ export const REGISTERS: RegisterDef[] = [
   { address: 35127, type: 'U16', gain: 1, group: 'optional', metric: state('cloud_status', 'Connessione al cloud') },
 ];
 
-/**
- * Segnale Wi-Fi verso il router: registro della SDongle, che ha un unit id suo (di solito 100).
- * Da −100 a 0 = segnale; gli altri valori sono stati della connessione.
- */
-export const WIFI_REGISTER = { address: 35104, type: 'I16' as RegType };
-
-export const WIFI_METRICS: MetricDef[] = [
-  { code: 'wifi_signal', name: 'Segnale Wi-Fi', unit: 'dBm', kind: 'gauge', agg: 'avg', min: -100, max: 0 },
-  state('wifi_status', 'Stato Wi-Fi'),
-];
-
-/** Valore di `wifi_status` quando il registro contiene un segnale valido. */
-export const WIFI_CONNECTED = 0;
-
-const WIFI_STATUS: Record<number, string> = {
-  [WIFI_CONNECTED]: 'Collegato',
-  0x7ffc: 'Collegato (segnale non disponibile)',
-  0x7ffd: 'In connessione o connessione fallita',
-  0x7ffe: 'Scollegato: autenticazione fallita',
-  0x7fff: 'Scollegato',
-};
-
 /** Metriche calcolate dal driver (spec §4.1, §4.2). */
 export const DERIVED_METRICS: MetricDef[] = [
   W('house_power', 'Consumo della casa', 0, 25000),
@@ -230,7 +208,6 @@ const hex = (v: number) => '0x' + v.toString(16).padStart(4, '0').toUpperCase();
 export function labelFor(code: string, value: number): string {
   if (code === 'inverter_status') return `${INVERTER_STATUS[value] ?? 'Stato sconosciuto'} (${hex(value)})`;
   if (code === 'battery_status') return `${BATTERY_STATUS[value] ?? 'Stato sconosciuto'} (${hex(value)})`;
-  if (code === 'wifi_status') return WIFI_STATUS[value] ?? `Stato sconosciuto (${hex(value)})`;
   if (code === 'cloud_status') return `Valore ${value}`;
   if (code.startsWith('alarm_')) {
     if (value === 0) return 'Nessun allarme';

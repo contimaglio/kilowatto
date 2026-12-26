@@ -14,7 +14,6 @@ devices:
     port: ${INVERTER_PORT:-6607}
     unit_id: ${INVERTER_UNIT_ID:-0}
     # battery_capacity_kwh: 5   # se assente si legge dal registro 37758
-    dongle_unit_id: 100   # SDongle, per il segnale Wi-Fi; togliere la riga se non risponde
 
   - code: refoss
     driver: refoss-em06p
@@ -71,6 +70,13 @@ devices:
     name: Stazione meteo TOS11000045
     station_id: TOS11000045
     schedule: "10,25,40,55 * * * *"
+
+  # Qualità della connessione: una richiesta DNS ogni 30 s (circa 0,4 MB al giorno), senza Telegram.
+  - code: internet
+    driver: internet-dns
+    name: Connessione internet
+    interval_sec: 30
+    servers: [1.1.1.1, 8.8.8.8]   # a turno
 
 kpi:
   # Spec §4.3, verificato il 2026-12-19 sui dati del Pi: 32106/32114 contano l'uscita AC

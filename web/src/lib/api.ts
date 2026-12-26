@@ -147,5 +147,8 @@ export const api = {
       `/api/series?metrics=${encodeURIComponent(metrics.join(','))}&from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}&step=${step}`,
     ),
   kpi: (period: 'day' | 'month' | 'year', date: string) => get<KpiResponse>(`/api/kpi?period=${period}&date=${date}`),
-  events: (from: number, to: number) => get<EventRow[]>(`/api/events?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`),
+  events: (from: number, to: number, metric?: string) =>
+    get<EventRow[]>(
+      `/api/events?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}${metric ? `&metric=${encodeURIComponent(metric)}` : ''}`,
+    ),
 };

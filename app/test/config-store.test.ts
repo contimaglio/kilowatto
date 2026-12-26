@@ -42,7 +42,7 @@ devices:
     expect(() => parseFileConfig(`# usa \${NOME}\n${yaml}`, { INVERTER_HOST: 'x' })).not.toThrow();
     const text = readFileSync(new URL('../../config/devices.yaml', import.meta.url), 'utf8');
     const cfg = parseFileConfig(text, { INVERTER_HOST: '192.168.77.10', SHELLY_EM_HOST: '192.168.77.11', REFOSS_HOST: '192.168.77.12' });
-    expect(cfg.devices.map((d) => d.driver)).toEqual(['huawei-modbus', 'refoss-em06p', 'shelly-gen1-em', 'shelly-gen1-ht', 'toscana-cfr']);
+    expect(cfg.devices.map((d) => d.driver)).toEqual(['huawei-modbus', 'refoss-em06p', 'shelly-gen1-em', 'shelly-gen1-ht', 'toscana-cfr', 'internet-dns']);
   });
 
   it('rifiuta codici duplicati e driver sconosciuti', () => {

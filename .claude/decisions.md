@@ -164,5 +164,11 @@ Formato: decisione, poi motivazione.
 ## Cloud, Wi-Fi e temperatura della batteria (2026-12-24)
 - 37022 (temperatura), 35127 (stato del sistema di gestione) e 35104 (segnale Wi-Fi, sulla SDongle con unit id 100) sono letture **facoltative**: per ultime nel tick, ciascuna con il suo try/catch e attesa crescente (5 min → 1 h). Perché: non sono verificate su questo impianto e la Dongle potrebbe non rispondere dalla porta 6607; un timeout costa la connessione, quindi non va ripetuto ogni minuto.
 - Nessun alert Telegram per il cloud scollegato: scelta dell'utente. Il 35127 si mostra nella vista Impianto e i cambi finiscono tra gli eventi.
-- 35104: da −100 a 0 è il segnale, 0x7FFF scollegato, 0x7FFE autenticazione fallita (documento Huawei della SDongleA); 0x7FFC e 0x7FFD vengono da huawei-solar-lib.
+- **2026-12-26:** tolto il 35104 (segnale Wi-Fi) su richiesta dell'utente: riguarda la SDongle, non la connessione dell'impianto. Gli eventuali dati già salvati (`wifi_signal`, `wifi_status`) restano nel DB, non mostrati.
 - Corretto un bug del client Modbus: l'evento 'close' del vecchio socket, arrivando dopo la riconnessione, azzerava la connessione nuova ("non connesso" al tick dopo un timeout).
+
+## Qualità della connessione internet (2026-12-26)
+- Richieste DNS via UDP invece del ping: nessun programma o permesso in più nel container (gira come utente `node`) e circa 150 byte a misura. Niente speedtest: 10 s a 100 Mbps sono circa 125 MB.
+- Scelte dell'utente: ogni 30 s, nessuna misura verso il router (il Pi è collegato via cavo), nessun avviso Telegram. Per questo il driver risulta online anche a linea assente, altrimenti scatterebbe l'alert "offline".
+- Linea assente solo dopo 3 richieste perse di fila su due server: un pacchetto UDP perso è normale. A linea già assente non si ripetono le verifiche.
+- Limite: la durata di un'interruzione ha una precisione di 30 s, e quelle tra due misure non si vedono.

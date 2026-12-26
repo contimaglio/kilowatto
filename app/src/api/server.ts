@@ -180,10 +180,10 @@ export async function createServer(deps: ApiDeps): Promise<{ app: FastifyInstanc
     }
   });
 
-  app.get<{ Querystring: { from?: string; to?: string } }>('/api/events', async (req) => {
+  app.get<{ Querystring: { from?: string; to?: string; metric?: string } }>('/api/events', async (req) => {
     const to = req.query.to ? Date.parse(req.query.to) : Date.now();
     const from = req.query.from ? Date.parse(req.query.from) : to - 30 * 86_400_000;
-    return deps.queries.events(from, to);
+    return deps.queries.events(from, to, req.query.metric);
   });
 
   let lastTelegramTest = 0;

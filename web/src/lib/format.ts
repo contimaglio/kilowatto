@@ -57,6 +57,14 @@ export function ago(t: number | null | undefined, now = Date.now()): string {
   return fmtDateTime(t);
 }
 
+/** Durata: "45 s", "12 min", "3 h 5 min". */
+export function fmtDuration(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const min = Math.round(s / 60);
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
 /** Data locale YYYY-MM-DD. */
 export function isoDate(t: number): string {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);

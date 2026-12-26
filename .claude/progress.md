@@ -155,4 +155,16 @@ Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dal
 - [x] Test, typecheck, build
 - [x] specs, README, decisions
 - [x] Commit e push
-- [ ] Sul Pi: git pull, up --build; verificare che la Dongle risponda (unit 100)
+- [ ] Sul Pi: git pull, up --build; controllare temperatura della batteria e cloud
+
+## Tolto il segnale Wi-Fi della Dongle (2026-12-26)
+- [x] Driver, config, vista Impianto, test, specs, decisions
+- [x] Commit e push
+
+## Qualità della connessione internet (2026-12-26)
+- [x] Driver `internet-dns` (DNS UDP ogni 30 s, 1.1.1.1 e 8.8.8.8), config, test
+- [x] Vista Internet: latenza, jitter, richieste perse, interruzioni
+- [x] specs, decisions
+- [x] Verifiche: test, typecheck, prova reale della sonda, vista con dati finti (la query degli eventi con filtro non è provata su un DB vero)
+- [x] Commit e push
+- [ ] Sul Pi: git pull, up --build; controllare la vista Internet

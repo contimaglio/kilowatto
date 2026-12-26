@@ -10,6 +10,7 @@
   import Consumption from './views/Consumption.svelte';
   import Plant from './views/Plant.svelte';
   import Climate from './views/Climate.svelte';
+  import Internet from './views/Internet.svelte';
   import History from './views/History.svelte';
   import { app, startApp } from './lib/live.svelte';
 
@@ -20,6 +21,7 @@
     { id: 'consumi', label: 'Consumi', view: Consumption },
     { id: 'impianto', label: 'Impianto', view: Plant },
     { id: 'clima', label: 'Clima', view: Climate },
+    { id: 'internet', label: 'Internet', view: Internet },
     { id: 'storico', label: 'Storico', view: History },
   ] as const;
 

@@ -22,12 +22,14 @@
       const kpiDay = await api.kpi('day', d);
       const f = Date.parse(kpiDay.from);
       const t = Math.max(Math.min(Date.parse(kpiDay.to), Date.now()), f + 60_000);
-      const keys = ['pv1_power', 'pv2_power', 'string_deviation', 'inverter_temp', 'battery_temp', 'wifi_signal', 'pv_power'].map(inv);
+      const keys = ['pv1_power', 'pv2_power', 'string_deviation', 'inverter_temp', 'battery_temp', 'pv_power'].map(inv);
       const res = await api.series(keys, f, t, '5m');
       const al = align(res.series);
       x = al.x;
       v = Object.fromEntries(res.series.map((s, i) => [s.key.split('.')[1]!, al.values[i]!]));
-      events = await api.events(from - 30 * 86_400_000, Date.now());
+      // Le interruzioni di internet hanno la loro vista.
+      const lineKey = findKey('internet-dns', 'line_status');
+      events = (await api.events(from - 30 * 86_400_000, Date.now())).filter((e) => e.key !== lineKey);
       await loadPerf(d);
     } finally {
       loading = false;
@@ -60,12 +62,6 @@
     | { capacityKwh?: number; maxSoc?: number; minSoc?: number; workingModeLabel?: string }
     | undefined);
   const batteryTemp = $derived(app.live?.values[inv('battery_temp')]?.v);
-  const wifi = $derived.by(() => {
-    const status = app.live?.values[inv('wifi_status')];
-    const signal = app.live?.values[inv('wifi_signal')];
-    if (!status) return '—';
-    return status.v === 0 && signal ? `${status.label} (${fmtNum(signal.v, 0)} dBm)` : (status.label ?? '—');
-  });
 </script>
 
 <div class="toolbar">
@@ -115,17 +111,6 @@
       { label: 'Batteria', color: '--c-battery', values: col('battery_temp') },
     ]}
   />
-  {#if col('wifi_signal').some((p) => p !== null)}
-    <Chart
-      title="Segnale Wi-Fi della Dongle"
-      subtitle="Più vicino a 0 = più forte; sotto −75 dBm è debole"
-      {x}
-      {loading}
-      unit="dBm"
-      xFormat={fmtTime}
-      series={[{ label: 'Segnale', color: '--c-grid', values: col('wifi_signal') }]}
-    />
-  {/if}
 
   <section class="card">
     <h2>Batteria e connessione</h2>
@@ -139,7 +124,6 @@
         <tr><td>Stato batteria</td><td>{app.live?.values[inv('battery_status')]?.label ?? '—'}</td></tr>
         <tr><td>Temperatura batteria</td><td>{batteryTemp !== undefined ? `${fmtNum(batteryTemp, 1)} °C` : '—'}</td></tr>
         <tr><td>Connessione al cloud</td><td>{app.live?.values[inv('cloud_status')]?.label ?? '—'}</td></tr>
-        <tr><td>Wi-Fi della Dongle</td><td>{wifi}</td></tr>
       </tbody>
     </table>
   </section>

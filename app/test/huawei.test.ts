@@ -47,7 +47,7 @@ describe('labelFor', () => {
 
 type RegisterBank = Map<number, number>;
 
-function startFakeServer(bank: RegisterBank, opts: { exceptionAt?: number; units?: Map<number, RegisterBank>; requests?: Array<{ unit: number; addr: number }>; silentAt?: number } = {}): Promise<{ port: number; close: () => void }> {
+function startFakeServer(bank: RegisterBank, opts: { exceptionAt?: number; requests?: Array<{ unit: number; addr: number }>; silentAt?: number } = {}): Promise<{ port: number; close: () => void }> {
   return new Promise((resolve) => {
     const server = net.createServer((sock) => {
       let rx = Buffer.alloc(0);
@@ -80,7 +80,7 @@ function startFakeServer(bank: RegisterBank, opts: { exceptionAt?: number; units
           res.writeUInt8(unit, 6);
           res.writeUInt8(0x03, 7);
           res.writeUInt8(qty * 2, 8);
-          for (let i = 0; i < qty; i++) res.writeUInt16BE((opts.units?.get(unit) ?? bank).get(addr + i) ?? 0, 9 + i * 2);
+          for (let i = 0; i < qty; i++) res.writeUInt16BE(bank.get(addr + i) ?? 0, 9 + i * 2);
           // risposta spezzata in due pezzi per testare il riassemblaggio
           sock.write(res.subarray(0, 5));
           setTimeout(() => sock.write(res.subarray(5)), 2);
@@ -190,51 +190,38 @@ describe('HuaweiDriver', () => {
 
   describe('letture facoltative', () => {
     const t = Date.parse('2026-07-15T10:00:00Z');
-    async function setup(opts: NonNullable<Parameters<typeof startFakeServer>[1]>, dongle: number | undefined = 100) {
+    async function setup(opts: NonNullable<Parameters<typeof startFakeServer>[1]>) {
       const bank: RegisterBank = new Map([[37022, 235], [35127, 3], [37760, 500]]);
       const srv = await startFakeServer(bank, opts);
       cleanup.push(srv.close);
       const cfg: HuaweiDeviceConfig = {
         code: 'inverter', driver: 'huawei-modbus', name: 'Inverter', host: '127.0.0.1', port: srv.port,
-        unit_id: 0, timeout_ms: 200, connect_delay_ms: 0, request_delay_ms: 0, dongle_unit_id: dongle,
+        unit_id: 0, timeout_ms: 200, connect_delay_ms: 0, request_delay_ms: 0,
       };
       const store = memoryStore([new HuaweiDriver(cfg, memoryStore([]), alerts).registration()]);
       const driver = new HuaweiDriver(cfg, store, alerts);
       cleanup.push(() => void driver.stop());
       return { store, driver };
     }
-    const dongle = (v: number) => new Map([[100, new Map([[35104, v]])]]);
 
-    it('temperatura della batteria, cloud e segnale Wi-Fi (unit id della Dongle)', async () => {
-      const requests: Array<{ unit: number; addr: number }> = [];
-      const { store, driver } = await setup({ units: dongle(0x10000 - 61), requests });
+    it('temperatura della batteria e cloud', async () => {
+      const { store, driver } = await setup({});
       await driver.runTick(t);
       expect(store.getLive('inverter.battery_temp')?.v).toBe(23.5);
       expect(store.getLive('inverter.cloud_status')).toMatchObject({ v: 3, label: 'Valore 3' });
-      expect(store.getLive('inverter.wifi_signal')?.v).toBe(-61);
-      expect(store.getLive('inverter.wifi_status')?.label).toBe('Collegato');
-      expect(requests.filter((r) => r.unit === 100)).toEqual([{ unit: 100, addr: 35104 }]);
-    });
-
-    it('Wi-Fi scollegato: stato senza segnale', async () => {
-      const { store, driver } = await setup({ units: dongle(0x7fff) });
-      await driver.runTick(t);
-      expect(store.getLive('inverter.wifi_signal')).toBeUndefined();
-      expect(store.getLive('inverter.wifi_status')?.label).toBe('Scollegato');
     });
 
     it('un registro rifiutato non ferma gli altri e si riprova solo dopo 5 min', async () => {
       const requests: Array<{ unit: number; addr: number }> = [];
-      const { store, driver } = await setup({ exceptionAt: 37022, units: dongle(0x10000 - 50), requests });
+      const { store, driver } = await setup({ exceptionAt: 37022, requests });
       for (let i = 0; i <= 30; i++) await driver.runTick(t + i * 10_000);
       expect(store.getLive('inverter.cloud_status')?.v).toBe(3);
-      expect(store.getLive('inverter.wifi_signal')?.v).toBe(-50);
       expect(driver.status().lastError).toBeNull();
       expect(requests.filter((r) => r.addr === 37022)).toHaveLength(2); // t0 e t0 + 5 min
     });
 
-    it('Dongle che non risponde: le letture principali continuano al tick successivo', async () => {
-      const { store, driver } = await setup({ silentAt: 35104 });
+    it('registro senza risposta (timeout): le letture principali continuano al tick successivo', async () => {
+      const { store, driver } = await setup({ silentAt: 35127 });
       await driver.runTick(t);
       expect(driver.status().lastError).toBeNull();
       await driver.runTick(t + 10_000);

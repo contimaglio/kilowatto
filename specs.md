@@ -31,7 +31,7 @@ Altri misuratori si aggiungono con la sola configurazione (vedi §2 e §5).
   - token e chat id di Telegram;
   - percorso del volume dei dati.
 - `config/devices.yaml`: elenco dei dispositivi e delle metriche, con:
-  - id e tipo del driver (`huawei-modbus`, `shelly-gen1-em`, `shelly-gen1-ht`, `toscana-cfr`);
+  - id e tipo del driver (`huawei-modbus`, `shelly-gen1-em`, `shelly-gen1-ht`, `toscana-cfr`, `internet-dns`);
   - indirizzo;
   - intervallo di polling;
   - mappatura dei canali (per esempio EM canale 0 = pompa di calore, canale 1 = lavatrice+asciugatrice);
@@ -83,7 +83,6 @@ Mappa dei registri. I valori di esempio vengono dal test di lettura; tipi e gain
 | 37762 | Stato batteria | U16 | — | enum | 0x0002 (in funzione) | 1 min, salvato quando cambia |
 | 37022 | Temperatura batteria | I16 | 10 | °C | da verificare | 1 min, facoltativo |
 | 35127 | Connessione al cloud (valori non pubblicati da Huawei) | U16 | — | enum | da verificare | 1 min, facoltativo, salvato quando cambia |
-| 35104 | Segnale Wi-Fi, sulla **SDongle** (`dongle_unit_id`, di solito 100): da −100 a 0; 0x7FFF scollegato, 0x7FFE autenticazione fallita | I16 | 1 | dBm | da verificare | 1 min, facoltativo |
 
 I registri facoltativi si leggono per ultimi e un loro errore non ferma l'acquisizione: si riprova dopo 5 min, poi a intervalli raddoppiati fino a 1 h. Elenco completo dei registri documentati: `docs/registri-sun2000.md`.
 
@@ -169,6 +168,13 @@ Non si acquisiscono:
 - **TODO pioggia:** va verificato il significato di `CUM00` (ultimi 15 minuti? dall'inizio dell'ora? dalla mezzanotte?) e quindi quale campo usare. Il default è ricavare la pioggia per intervallo come differenza di una cumulata, gestendo il suo azzeramento.
 - La direzione del vento si aggrega con la **media circolare** (media vettoriale), mai con la media aritmetica. La pioggia si aggrega con la **somma**.
 - L'endpoint non è un'API documentata: se il formato cambia, il driver deve fallire in modo esplicito (log più alert), non salvare dati sbagliati.
+
+### 3.4b Connessione internet
+
+- Driver `internet-dns`: una richiesta DNS via UDP ogni 30 s, a turno su 1.1.1.1 e 8.8.8.8 (circa 150 byte, 0,4 MB al giorno).
+- Metriche: latenza (ms), jitter (ms, differenza dalla misura precedente dello stesso server), richieste perse (0 o 100 per campione: la media è la percentuale), stato della linea (evento a ogni cambio).
+- Linea assente: una richiesta persa più due verifiche immediate fallite (timeout 2 s ciascuna).
+- Nessuna notifica Telegram: il driver risulta online anche con la linea assente. Non misura la velocità.
 
 ### 3.5 Validazione dei dati (tutte le sorgenti)
 
@@ -446,7 +452,7 @@ Stato del sistema (in un angolo di ogni pagina): ultimo dato ricevuto da ogni di
 | GET | `/api/stream` | SSE con lo stato in tempo reale |
 | GET | `/api/series?metrics=…&from=…&to=…&step=auto` | serie storiche (DB + buffer) |
 | GET | `/api/kpi?period=day\|month\|year&date=…` | KPI di un periodo |
-| GET | `/api/events?from=…&to=…` | stati e allarmi |
+| GET | `/api/events?from=…&to=…[&metric=…]` | stati e allarmi (al massimo 500) |
 | GET | `/api/health` | stato di collector, DB e backup (usato anche dall'healthcheck) |
 | GET | `/ingest/ht` | push dello Shelly H&T (§3.3) |
 
