@@ -133,9 +133,6 @@
         onclick={() => openNode('battery')}
       />
     </div>
-    {#each relays as r (r.code)}
-      <RelaySwitch code={r.code} name={r.name} />
-    {/each}
     <div class="tiles">
     {#each loads as m (m.key)}
       <StatTile
@@ -153,6 +150,9 @@
       />
     {/each}
     </div>
+    {#each relays as r (r.code)}
+      <RelaySwitch code={r.code} name={r.name} />
+    {/each}
   </div>
 
   <div class="env">

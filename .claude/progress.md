@@ -175,5 +175,8 @@ Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dal
 - [x] README, specs, decisions, .env.example
 - [x] Verifiche: test, typecheck, svelte-check, build; lettura e comando (stesso stato) sullo Shelly vero; interfaccia con relè finto
 - [x] Commit e push
-- [ ] Sul Pi: `SHELLY_LIGHT_HOST` in .env PRIMA di git pull, up --build; provare l'interruttore
+- [x] Sul Pi: `SHELLY_LIGHT_HOST` in .env PRIMA di git pull, up --build; provare l'interruttore
 - [ ] Router: IP fisso per lo Shelly 1PM (è in DHCP)
+- [x] Interruttore spostato sotto i consumi (richiesta dell'utente)
+- [x] Commit e push dello spostamento
+- [ ] Sul Pi: git pull, up --build
