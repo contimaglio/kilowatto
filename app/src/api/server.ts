@@ -10,6 +10,7 @@ import type { Registry } from '../db/registry.js';
 import { computeFlows } from '../compute/derived.js';
 import { isOnline, type Driver } from '../drivers/types.js';
 import type { ShellyHtDriver } from '../drivers/shelly/ht.js';
+import type { ShellyRelayDriver } from '../drivers/shelly/relay.js';
 import { createLogger } from '../logger.js';
 import { metricKey } from '../metrics.js';
 import { autoStep, type Period, type QueryService, type Step } from '../queries.js';
@@ -39,6 +40,8 @@ export interface ApiDeps {
   queries: QueryService;
   drivers: Driver[];
   htDrivers: ShellyHtDriver[];
+  /** Relè comandabili dall'interfaccia. */
+  relays: ShellyRelayDriver[];
   inverterCode: string | null;
   backupStatus: () => BackupStatus | null;
   activeAlerts: () => ActiveAlert[];
@@ -198,6 +201,22 @@ export async function createServer(deps: ApiDeps): Promise<{ app: FastifyInstanc
     const res = await deps.telegram.test();
     if (!res.ok) log.warn(`notifica di prova fallita: ${res.error}`);
     return reply.status(res.ok ? 200 : 502).send(res);
+  });
+
+  // Il corpo deve essere JSON: così un sito esterno aperto nel browser non può inviare il comando
+  // senza preflight CORS, che qui non viene mai concesso.
+  app.post<{ Params: { code: string }; Body: { on?: unknown } | null }>('/api/relay/:code', async (req, reply) => {
+    if (!isPrivateIp(req.ip)) return reply.status(403).send({ error: 'consentito solo da LAN o Tailscale' });
+    const relay = deps.relays.find((r) => r.code === req.params.code);
+    if (!relay) return reply.status(404).send({ error: 'relè sconosciuto' });
+    const on = req.body?.on;
+    if (typeof on !== 'boolean') return reply.status(400).send({ error: 'corpo non valido: {"on": true|false}' });
+    try {
+      return { on: await relay.turn(on), t: Date.now() };
+    } catch (err) {
+      log.warn(`comando a ${relay.name} fallito`, err);
+      return reply.status(502).send({ error: (err as Error).message });
+    }
   });
 
   app.get('/api/health', async (_req, reply) => {

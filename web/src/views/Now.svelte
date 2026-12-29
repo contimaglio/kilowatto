@@ -4,6 +4,7 @@
   import EnvPanel from '../components/EnvPanel.svelte';
   import Gauge from '../components/Gauge.svelte';
   import FlowDiagram, { type NodeId } from '../components/FlowDiagram.svelte';
+  import RelaySwitch from '../components/RelaySwitch.svelte';
   import StatTile from '../components/StatTile.svelte';
   import { api, type KpiResponse } from '../lib/api';
   import { loadColor, loadIcon } from '../lib/loads';
@@ -37,6 +38,8 @@
   const loads = $derived(
     (app.meta?.metrics ?? []).filter((m) => m.device !== app.meta?.inverter && m.code.endsWith('_power') && m.kind === 'gauge'),
   );
+
+  const relays = $derived((app.meta?.devices ?? []).filter((d) => d.driver === 'shelly-gen1-relay'));
 
   let kpi = $state<KpiResponse | null>(null);
   let rainToday = $state<number | null>(null);
@@ -130,6 +133,9 @@
         onclick={() => openNode('battery')}
       />
     </div>
+    {#each relays as r (r.code)}
+      <RelaySwitch code={r.code} name={r.name} />
+    {/each}
     <div class="tiles">
     {#each loads as m (m.key)}
       <StatTile

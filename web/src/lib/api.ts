@@ -131,8 +131,11 @@ async function get<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-async function post<T>(url: string): Promise<T> {
-  const res = await fetch(url, { method: 'POST' });
+async function post<T>(url: string, data?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: 'POST',
+    ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  });
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
   return body;
@@ -140,6 +143,7 @@ async function post<T>(url: string): Promise<T> {
 
 export const api = {
   telegramTest: () => post<{ ok: true }>('/api/telegram/test'),
+  setRelay: (code: string, on: boolean) => post<{ on: boolean; t: number }>(`/api/relay/${encodeURIComponent(code)}`, { on }),
   meta: () => get<Meta>('/api/meta'),
   live: () => get<Live>('/api/live'),
   series: (metrics: string[], from: number, to: number, step = 'auto') =>

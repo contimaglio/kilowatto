@@ -168,3 +168,12 @@ Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dal
 - [x] Verifiche: test, typecheck, prova reale della sonda, vista con dati finti (la query degli eventi con filtro non è provata su un DB vero)
 - [x] Commit e push
 - [ ] Sul Pi: git pull, up --build; controllare la vista Internet
+
+## Luce esterna: Shelly 1PM (2026-12-29)
+- [x] Driver `shelly-gen1-relay`, config, `POST /api/relay/:code`, test
+- [x] Interruttore nella vista Ora; cambi di stato esclusi dagli eventi della vista Impianto
+- [x] README, specs, decisions, .env.example
+- [x] Verifiche: test, typecheck, svelte-check, build; lettura e comando (stesso stato) sullo Shelly vero; interfaccia con relè finto
+- [x] Commit e push
+- [ ] Sul Pi: `SHELLY_LIGHT_HOST` in .env PRIMA di git pull, up --build; provare l'interruttore
+- [ ] Router: IP fisso per lo Shelly 1PM (è in DHCP)

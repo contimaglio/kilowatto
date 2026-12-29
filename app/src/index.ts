@@ -17,6 +17,7 @@ import { HuaweiDriver } from './drivers/huawei/driver.js';
 import { ShellyEmDriver } from './drivers/shelly/em.js';
 import { RefossEm06pDriver } from './drivers/refoss/em06p.js';
 import { ShellyHtDriver } from './drivers/shelly/ht.js';
+import { ShellyRelayDriver } from './drivers/shelly/relay.js';
 import { ToscanaDriver } from './drivers/toscana/driver.js';
 import { InternetDriver } from './drivers/internet/driver.js';
 import { DerivedService } from './compute/derived-service.js';
@@ -62,6 +63,7 @@ async function main(): Promise<void> {
   // --- Dispositivi ---
   const drivers: Driver[] = [];
   const htDrivers: ShellyHtDriver[] = [];
+  const relays: ShellyRelayDriver[] = [];
   const submeterKeys: string[] = [];
   let inverterCode: string | null = null;
   for (const d of cfg.devices) {
@@ -87,6 +89,13 @@ async function main(): Promise<void> {
         const ht = new ShellyHtDriver(d, store, cfg.alerts);
         htDrivers.push(ht);
         drivers.push(ht);
+        break;
+      }
+      case 'shelly-gen1-relay': {
+        // Niente submeterKeys: il circuito delle luci è già misurato dal Refoss.
+        const relay = new ShellyRelayDriver(d, store, cfg.alerts);
+        relays.push(relay);
+        drivers.push(relay);
         break;
       }
       case 'toscana-cfr':
@@ -133,6 +142,7 @@ async function main(): Promise<void> {
     queries,
     drivers,
     htDrivers,
+    relays,
     inverterCode,
     backupStatus: () => backup.lastStatus(),
     activeAlerts: () => alerts.active(),

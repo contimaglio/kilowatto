@@ -172,3 +172,11 @@ Formato: decisione, poi motivazione.
 - Scelte dell'utente: ogni 30 s, nessuna misura verso il router (il Pi è collegato via cavo), nessun avviso Telegram. Per questo il driver risulta online anche a linea assente, altrimenti scatterebbe l'alert "offline".
 - Linea assente solo dopo 3 richieste perse di fila su due server: un pacchetto UDP perso è normale. A linea già assente non si ripetono le verifiche.
 - Limite: la durata di un'interruzione ha una precisione di 30 s, e quelle tra due misure non si vedono.
+
+## Luce esterna: Shelly 1PM comandabile (2026-12-29)
+- Richiesta dell'utente: accendere e spegnere a mano la luce davanti al portoncino. Il programma (tramonto, 22:30, 02:00) resta sullo Shelly, che funziona anche con il Pi spento; kilowatto non modifica le regole. È il primo dispositivo su cui kilowatto scrive.
+- Comando esplicito on/off, non "toggle": se lo stato mostrato è vecchio, il risultato resta quello chiesto.
+- La potenza si chiama `power` e non entra nei sottocontatori: il circuito delle luci è già misurato dal Refoss (B1), verrebbe contata due volte. Nessun contatore di energia (il `total` del Gen1 riparte da zero a ogni riavvio).
+- `POST /api/relay/:code` accetta solo un corpo JSON e IP privati: l'interfaccia non ha autenticazione, e così un sito esterno aperto nel browser non può comandare la luce (servirebbe un preflight CORS, mai concesso).
+- Una lettura iniziata prima di un comando si scarta: potrebbe riportare lo stato vecchio.
+- Se resta offline per 10 min vale l'alert Telegram generale, come per gli altri dispositivi.

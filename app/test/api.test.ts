@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { createServer, isPrivateIp, type ApiDeps } from '../src/api/server.js';
 import { ShellyHtDriver } from '../src/drivers/shelly/ht.js';
+import { ShellyRelayDriver } from '../src/drivers/shelly/relay.js';
 import { parseFileConfig, type AppConfig } from '../src/config.js';
 import { QueryService } from '../src/queries.js';
 import { memoryRegistry } from './helpers.js';
@@ -24,13 +25,17 @@ afterEach(async () => {
   app = null;
 });
 
-async function setup(telegram?: ApiDeps['telegram']) {
+async function setup(telegram?: ApiDeps['telegram'], relayFetcher: () => Promise<unknown> = async () => ({ ison: true })) {
   const file = parseFileConfig(`
 devices:
   - code: ht-camera
     driver: shelly-gen1-ht
     name: Camera
     shelly_id: shellyht-D46C67
+  - code: light
+    driver: shelly-gen1-relay
+    name: Luce
+    host: shelly
 `);
   const cfg: AppConfig = {
     ...file,
@@ -53,7 +58,10 @@ devices:
   const htCfg = file.devices[0]!;
   if (htCfg.driver !== 'shelly-gen1-ht') throw new Error('config di test');
   const probe = new ShellyHtDriver(htCfg, null as never, file.alerts);
-  const registry = memoryRegistry([probe.registration()]);
+  const relayCfg = file.devices[1]!;
+  if (relayCfg.driver !== 'shelly-gen1-relay') throw new Error('config di test');
+  const relayProbe = new ShellyRelayDriver(relayCfg, null as never, file.alerts);
+  const registry = memoryRegistry([probe.registration(), relayProbe.registration()]);
   const store = new Store(registry, { maxBufferAgeMs: 3600_000, clockCheck: () => true });
   const ht = new ShellyHtDriver(htCfg, store, file.alerts);
   const pool = { query: async () => ({ rows: [] }) } as never;
@@ -65,6 +73,7 @@ devices:
     queries: new QueryService(pool, registry, store, 'Europe/Rome', null, false),
     drivers: [ht],
     htDrivers: [ht],
+    relays: [new ShellyRelayDriver(relayCfg, store, file.alerts, relayFetcher)],
     inverterCode: null,
     backupStatus: () => null,
     activeAlerts: () => [],
@@ -94,13 +103,34 @@ describe('API', () => {
     expect(live.statusCode).toBe(200);
     expect(live.json().devices[0]).toMatchObject({ code: 'ht-camera', online: false });
     const meta = await app.inject({ url: '/api/meta' });
-    expect(meta.json().metrics.map((m: { key: string }) => m.key)).toEqual(['ht-camera.temperature', 'ht-camera.humidity']);
+    expect(meta.json().metrics.map((m: { key: string }) => m.key)).toEqual(['ht-camera.temperature', 'ht-camera.humidity', 'light.output', 'light.power']);
     expect((await app.inject({ url: '/api/health' })).json().ok).toBe(true);
     expect((await app.inject({ url: '/api/series' })).statusCode).toBe(400);
     expect((await app.inject({ url: '/api/kpi?period=week' })).statusCode).toBe(400);
     expect((await app.inject({ url: '/api/kpi?period=day&date=ieri' })).statusCode).toBe(400);
     const series = await app.inject({ url: '/api/series?metrics=ht-camera.temperature&from=2026-12-18T00:00:00Z&to=2026-12-18T01:00:00Z' });
     expect(series.json()).toMatchObject({ step: 'raw', series: [{ key: 'ht-camera.temperature', points: [] }] });
+  });
+
+  it('comando del relè: solo JSON valido da IP privato, errori del dispositivo riportati', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce({ ison: true }).mockRejectedValueOnce(new Error('timeout'));
+    const { app, store } = await setup(undefined, fetcher);
+    const post = (payload: unknown, url = '/api/relay/light', remoteAddress = '192.168.77.20') =>
+      app.inject({ method: 'POST', url, payload: payload as object, remoteAddress });
+    expect((await post({ on: true }, undefined, '8.8.8.8')).statusCode).toBe(403);
+    expect((await post({ on: true }, '/api/relay/altro')).statusCode).toBe(404);
+    expect((await post({ on: 'true' })).statusCode).toBe(400);
+    // Quello che può inviare un sito esterno senza preflight: testo semplice o nessun corpo.
+    const text = await app.inject({ method: 'POST', url: '/api/relay/light', payload: '{"on":true}', headers: { 'content-type': 'text/plain' }, remoteAddress: '192.168.77.20' });
+    expect(text.statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/relay/light', remoteAddress: '192.168.77.20' })).statusCode).toBe(400);
+    expect(fetcher).not.toHaveBeenCalled();
+    const ok = await post({ on: true });
+    expect(ok.json()).toMatchObject({ on: true });
+    expect(store.getLive('light.output')?.v).toBe(1);
+    const fail = await post({ on: false });
+    expect(fail.statusCode).toBe(502);
+    expect(fail.json().error).toBe('timeout');
   });
 
   it('notifica Telegram di prova: solo da IP privato, al massimo una al minuto, esito esplicito', async () => {

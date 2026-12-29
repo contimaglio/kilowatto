@@ -65,6 +65,13 @@ devices:
     # Con "External power supply" attivo il Gen1 si sveglia circa ogni 10 minuti.
     expected_interval_min: 10
 
+  # Luce davanti al portoncino (Shelly 1PM). Gli orari (tramonto, 22:30, 02:00) restano sullo Shelly:
+  # kilowatto accende e spegne solo a mano, dalla vista Ora.
+  - code: outdoor_light
+    driver: shelly-gen1-relay
+    name: Luce esterna
+    host: ${SHELLY_LIGHT_HOST}
+
   - code: meteo
     driver: toscana-cfr
     name: Stazione meteo TOS11000045

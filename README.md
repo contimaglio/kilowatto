@@ -4,6 +4,7 @@ Monitoraggio energetico di casa su Raspberry Pi 4. Legge i dati da:
 - inverter Huawei SUN2000 con batteria e smart meter (Modbus TCP);
 - Shelly EM (lavatrice e asciugatrice, pompa di calore);
 - Shelly H&T (camera);
+- Shelly 1PM (luce esterna, che si può accendere e spegnere dall'interfaccia);
 - stazione meteo della Regione Toscana.
 
 I dati vengono salvati in TimescaleDB. Un'interfaccia web responsive mostra flussi, KPI, consumi, diagnostica dell'impianto e correlazioni col meteo, e gli alert arrivano su Telegram. Il backup giornaliero va su Google Drive.
@@ -107,6 +108,7 @@ La prima build sul Pi richiede qualche minuto. Al primo avvio:
 | `INVERTER_HOST`, `INVERTER_PORT`, `INVERTER_UNIT_ID` | Modbus TCP dell'inverter (porta 6607) |
 | `SHELLY_EM_HOST` | IP dello Shelly EM |
 | `REFOSS_HOST` | IP del Refoss EM06P |
+| `SHELLY_LIGHT_HOST` | IP dello Shelly 1PM della luce esterna |
 | `PGPASSWORD` | password del database: sceglila tu, prima del primo avvio |
 | `DATA_DIR` | cartella dei dati di PostgreSQL sull'host (vedi §6) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | alert; se vuoti, gli alert finiscono solo nel log |
@@ -142,6 +144,12 @@ Basta che risponda su `http://<ip>/rpc/Refoss.Status.Get`. Imposta `REFOSS_HOST`
 - Il `code` della pompa di calore deve contenere `heatpump`: la vista Clima lo usa per la correlazione con i gradi giorno.
 - Lascia **disattivata** la password locale: il driver non la gestisce.
 - Sicurezza: dall'app Refoss disattiva l'access point del dispositivo (`Refoss_EM06P_…`). È aperto, senza password, e chi lo raggiunge può riconfigurare il dispositivo.
+
+### 3.4 Shelly 1PM (luce esterna)
+Basta che risponda su `http://<ip>/status`. Imposta `SHELLY_LIGHT_HOST` in `.env` e prenota l'IP nel DHCP.
+- L'interruttore è nella vista **Ora**. Lo può usare chiunque raggiunga l'interfaccia (LAN o Tailscale).
+- Gli orari si cambiano dall'app Shelly: kilowatto non li tocca. Un comando manuale vale fino alla regola successiva.
+- Lascia **disattivata** la password locale: il driver non la gestisce.
 
 ---
 

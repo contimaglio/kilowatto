@@ -16,6 +16,7 @@ Gira su un Raspberry Pi con Docker Compose, salva su TimescaleDB e offre un'inte
 | Misuratore di energia, 2 canali | Shelly EM **Gen1** (SHEM) | HTTP `GET /status` | polling |
 | Misuratore di energia, 6 canali | Refoss **EM06P** (fw 2.1.13) | HTTP `GET /rpc/Refoss.Status.Get` | polling |
 | Temperatura e umidità della camera | Shelly H&T **Gen1** (SHHT-1, fw v1.14.0) | HTTP **push** (report URL) | push |
+| Luce esterna | Shelly **1PM** Gen1 (SHSW-PM, fw v1.14.0) | HTTP `GET /status`, `GET /relay/0?turn=on\|off` | polling + comando |
 | Stazione meteo | Regione Toscana, stazione `TOS11000045` | HTTP JSON | polling a orari fissi |
 
 Altri misuratori si aggiungono con la sola configurazione (vedi §2 e §5).
@@ -31,7 +32,7 @@ Altri misuratori si aggiungono con la sola configurazione (vedi §2 e §5).
   - token e chat id di Telegram;
   - percorso del volume dei dati.
 - `config/devices.yaml`: elenco dei dispositivi e delle metriche, con:
-  - id e tipo del driver (`huawei-modbus`, `shelly-gen1-em`, `shelly-gen1-ht`, `toscana-cfr`, `internet-dns`);
+  - id e tipo del driver (`huawei-modbus`, `shelly-gen1-em`, `shelly-gen1-ht`, `shelly-gen1-relay`, `toscana-cfr`, `internet-dns`);
   - indirizzo;
   - intervallo di polling;
   - mappatura dei canali (per esempio EM canale 0 = pompa di calore, canale 1 = lavatrice+asciugatrice);
@@ -143,6 +144,14 @@ Non si acquisiscono:
 - **Salvataggio:** si salvano solo i valori ricevuti, senza righe duplicate. La serie al minuto si ricostruisce in lettura con `time_bucket_gapfill` + `locf` (grafico a gradini).
 - **Offline:** se non arriva nessun report per più di **30 minuti** (`expected_interval` configurabile in `devices.yaml`, default 10 min; l'allarme scatta dopo 3 intervalli).
 - **TODO (decide l'utente):** per una lettura davvero continua serve un sensore sempre acceso, per esempio Shelly H&T Gen3 o Plus H&T alimentati via USB, oppure Plus 1 con Add-on e DHT22. Il driver Shelly generico deve poterlo accogliere.
+
+### 3.3b Luce esterna (Shelly 1PM)
+
+- Driver `shelly-gen1-relay`: `GET http://<ip>/status` ogni 10 s. Metriche: `output` (stato 0/1, un evento a ogni cambio) e `power` (W).
+- Comando manuale dalla vista Ora: `GET http://<ip>/relay/0?turn=on|off`. È l'unico dispositivo su cui kilowatto scrive.
+- Il programma resta sullo Shelly e kilowatto non lo modifica (al 2026-12-29: accensione al tramonto, spegnimento alle 22:30 e alle 02:00). Un comando manuale vale fino alla regola successiva o al prossimo uso dell'interruttore a muro.
+- Non è un sottocontatore: il circuito delle luci è già misurato dal Refoss (B1).
+- Password locale non gestita, come per gli altri dispositivi.
 
 ### 3.4 Regione Toscana (stazione TOS11000045)
 
@@ -418,6 +427,7 @@ timescaledb.telemetry_level = off
    - diagramma animato dei flussi: FV → casa / batteria / rete, batteria → casa, rete → casa, con i valori in W;
    - SOC della batteria;
    - card con consumo, produzione, rete e temperature (interna ed esterna);
+   - interruttore della luce esterna (§3.3b);
    - un **banner** quando il prelievo dalla rete si avvicina alla soglia (§9).
 2. **Oggi**:
    - curve sovrapposte di produzione e consumo, con aree colorate per autoconsumo, immissione e prelievo;
@@ -453,6 +463,7 @@ Stato del sistema (in un angolo di ogni pagina): ultimo dato ricevuto da ogni di
 | GET | `/api/series?metrics=…&from=…&to=…&step=auto` | serie storiche (DB + buffer) |
 | GET | `/api/kpi?period=day\|month\|year&date=…` | KPI di un periodo |
 | GET | `/api/events?from=…&to=…[&metric=…]` | stati e allarmi (al massimo 500) |
+| POST | `/api/relay/<code>` con `{"on": true\|false}` | accende o spegne un relè; solo da LAN o Tailscale |
 | GET | `/api/health` | stato di collector, DB e backup (usato anche dall'healthcheck) |
 | GET | `/ingest/ht` | push dello Shelly H&T (§3.3) |
 
@@ -468,7 +479,7 @@ Bot Telegram con token e chat id in `.env`. Ogni regola ha soglia, isteresi e co
 | Allarme dell'inverter | un bit qualsiasi di 32008–32010 attivo | notifica quando compare e quando rientra |
 | Stato dell'inverter anomalo | 32089 fuori dall'elenco degli stati normali (configurabile, da definire in implementazione) | notifica quando cambia |
 | Stringhe sbilanciate | §4.2 | una notifica al giorno al massimo |
-| Dispositivo offline | inverter o Shelly EM senza dati per 10 min; H&T senza report per 30 min; Regione Toscana: 3 cicli consecutivi falliti | notifica alla caduta e al ritorno |
+| Dispositivo offline | inverter, Shelly EM, Refoss o Shelly 1PM senza dati per 10 min; H&T senza report per 30 min; Regione Toscana: 3 cicli consecutivi falliti | notifica alla caduta e al ritorno |
 | Backup fallito | esito negativo del job | notifica |
 | Spazio disco | meno del 15 % libero | una notifica al giorno al massimo |
 | Tensione alta | media su 10 min della tensione all'inverter (32066) > 250 V | notifica all'ingresso e al rientro (sotto 248 V); la protezione 59.S1 della CEI 0-21 stacca l'inverter oltre 253 V di media su 10 min |
@@ -499,7 +510,7 @@ Non c'è un alert sul SOC basso: la batteria arriva al minimo (5 %) ogni notte, 
   - **poi su SSD**: SATA da 2,5" (120–250 GB, per esempio Crucial MX500 o Samsung 870 EVO) con adattatore USB 3 UASP (chip ASMedia ASM1153E o ASM235CM; evitare JMicron JMS578 e JMS567), collegato a una porta USB 3, con **avvio dell'intero OS da SSD** (EEPROM aggiornata, boot order USB).
 - **Rete:**
   - IP fisso per il Pi (lo Shelly H&T lo chiama);
-  - IP fissi per Shelly EM e Shelly H&T;
+  - IP fissi per Shelly EM, Shelly H&T e Shelly 1PM;
   - Tailscale sull'host.
 
 ### 11.2 Docker Compose

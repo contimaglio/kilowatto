@@ -27,9 +27,9 @@
       const al = align(res.series);
       x = al.x;
       v = Object.fromEntries(res.series.map((s, i) => [s.key.split('.')[1]!, al.values[i]!]));
-      // Le interruzioni di internet hanno la loro vista.
-      const lineKey = findKey('internet-dns', 'line_status');
-      events = (await api.events(from - 30 * 86_400_000, Date.now())).filter((e) => e.key !== lineKey);
+      // Non riguardano l'impianto: interruzioni di internet (hanno la loro vista) e luce esterna.
+      const skip = [findKey('internet-dns', 'line_status'), findKey('shelly-gen1-relay', 'output')];
+      events = (await api.events(from - 30 * 86_400_000, Date.now())).filter((e) => !skip.includes(e.key));
       await loadPerf(d);
     } finally {
       loading = false;
