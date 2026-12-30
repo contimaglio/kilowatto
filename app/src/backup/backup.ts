@@ -1,8 +1,13 @@
 /**
- * Backup giornaliero (spec §7): pg_dump -Fc | rclone rcat su Google Drive, senza file temporanei
- * sulla SD; archivio di config/ (senza .env); conservazione 7 giornalieri + 4 settimanali (domenica).
+ * Backup giornaliero (spec §7) in una cartella dell'host, su un disco diverso da quello dei dati:
+ * pg_dump -Fc del database e archivio di config/ con .env; conservazione 7 giornalieri +
+ * 4 settimanali (domenica).
  */
 import { spawn } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import type pg from 'pg';
 import { createLogger } from '../logger.js';
 import { localDateString } from '../time.js';
@@ -11,8 +16,10 @@ import type { BackupStatus } from '../api/server.js';
 const log = createLogger('backup');
 
 export interface BackupOptions {
-  remote: string; // es. gdrive:kilowatto
+  dir: string;
   configDir: string;
+  /** File .env da includere nell'archivio della configurazione. */
+  envFile: string;
   keepDaily: number;
   keepWeekly: number;
   tz: string;
@@ -58,31 +65,36 @@ function waitProc(p: ReturnType<typeof spawn>): Promise<ProcResult> {
   });
 }
 
-/** Esegue `producer | rclone rcat <dest>` e restituisce i byte trasferiti. */
-async function pipeToRemote(cmd: string, args: string[], dest: string): Promise<number> {
-  const producer = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-  const rclone = spawn('rclone', ['rcat', dest], { stdio: ['pipe', 'ignore', 'pipe'] });
-  let bytes = 0;
-  producer.stdout!.on('data', (d: Buffer) => {
-    bytes += d.length;
-  });
-  producer.stdout!.pipe(rclone.stdin!);
-  const [p, r] = await Promise.all([waitProc(producer), waitProc(rclone)]);
-  if (p.code !== 0) throw new Error(`${cmd} terminato con codice ${p.code}: ${p.stderr.trim()}`);
-  if (r.code !== 0) throw new Error(`rclone rcat terminato con codice ${r.code}: ${r.stderr.trim()}`);
-  if (bytes === 0) throw new Error(`${cmd} non ha prodotto dati`);
-  return bytes;
-}
-
-async function rclone(args: string[]): Promise<string> {
-  const p = spawn('rclone', args, { stdio: ['ignore', 'pipe', 'pipe'] });
-  let out = '';
-  p.stdout!.on('data', (d: Buffer) => {
-    out += d.toString();
-  });
-  const r = await waitProc(p);
-  if (r.code !== 0) throw new Error(`rclone ${args[0]} terminato con codice ${r.code}: ${r.stderr.trim()}`);
-  return out;
+/**
+ * Salva l'output di un comando in `dest` e restituisce i byte scritti. Si scrive in un file
+ * `.part`, rinominato solo alla fine: un backup interrotto non sembra mai completo e non
+ * sostituisce quello buono. Leggibile solo dal proprietario (contiene i segreti di .env).
+ * Esportato per i test.
+ */
+export async function commandToFile(cmd: string, args: string[], dest: string): Promise<number> {
+  await mkdir(dirname(dest), { recursive: true });
+  const part = `${dest}.part`;
+  const proc = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    const written = pipeline(proc.stdout!, createWriteStream(part, { mode: 0o600, flush: true })).then(
+      () => null,
+      (err: Error) => {
+        proc.kill();
+        return err;
+      },
+    );
+    const [writeError, res] = await Promise.all([written, waitProc(proc)]);
+    if (res.code === -1) throw new Error(`${cmd} non avviato: ${res.stderr}`);
+    if (writeError) throw writeError;
+    if (res.code !== 0) throw new Error(`${cmd} terminato con codice ${res.code}: ${res.stderr.trim()}`);
+    const { size } = await stat(part);
+    if (size === 0) throw new Error(`${cmd} non ha prodotto dati`);
+    await rename(part, dest);
+    return size;
+  } catch (err) {
+    await rm(part, { force: true }).catch(() => undefined);
+    throw err;
+  }
 }
 
 export class BackupService {
@@ -115,14 +127,16 @@ export class BackupService {
     if (this.running) throw new Error('backup già in corso');
     this.running = true;
     const date = localDateString(Date.now(), this.opts.tz);
-    const remote = this.opts.remote.replace(/\/+$/, '');
+    const { dir, configDir, envFile } = this.opts;
     let status: BackupStatus;
     try {
-      const bytes = await pipeToRemote('pg_dump', ['-Fc', '--no-owner'], `${remote}/db/kilowatto-${date}.dump`);
-      await pipeToRemote('tar', ['-czf', '-', '-C', this.opts.configDir, '.'], `${remote}/config/kilowatto-config-${date}.tar.gz`);
+      const bytes = await commandToFile('pg_dump', ['-Fc', '--no-owner'], join(dir, 'db', `kilowatto-${date}.dump`));
+      // Percorsi come nella cartella del progetto (config/ e .env): si estrae direttamente lì.
+      const paths = [configDir, envFile].flatMap((p) => ['-C', dirname(p), basename(p)]);
+      await commandToFile('tar', ['-czf', '-', ...paths], join(dir, 'config', `kilowatto-config-${date}.tar.gz`));
       const deleted = [
-        ...(await this.prune(`${remote}/db`, date, DB_RE)),
-        ...(await this.prune(`${remote}/config`, date, CFG_RE)),
+        ...(await this.prune(join(dir, 'db'), date, DB_RE)),
+        ...(await this.prune(join(dir, 'config'), date, CFG_RE)),
       ];
       status = { time: Date.now(), ok: true, bytes, message: deleted.length ? `eliminati ${deleted.length} backup vecchi` : null };
       log.info(`backup completato: ${(bytes / 1024 / 1024).toFixed(1)} MB`);
@@ -146,9 +160,8 @@ export class BackupService {
   }
 
   private async prune(dir: string, today: string, re: RegExp): Promise<string[]> {
-    const names = (await rclone(['lsf', '--files-only', dir])).split('\n').map((s) => s.trim()).filter(Boolean);
-    const del = selectToDelete(names, today, this.opts.keepDaily, this.opts.keepWeekly, re);
-    for (const name of del) await rclone(['deletefile', `${dir}/${name}`]);
+    const del = selectToDelete(await readdir(dir), today, this.opts.keepDaily, this.opts.keepWeekly, re);
+    for (const name of del) await rm(join(dir, name));
     return del;
   }
 }

@@ -392,12 +392,12 @@ timescaledb.telemetry_level = off
 ## 7. Backup
 
 - **Ogni giorno alle 03:30**, eseguito dal container `app` (cron interno).
-- **Streaming senza file temporanei:** `pg_dump -Fc | rclone rcat gdrive:kilowatto/kilowatto-YYYY-MM-DD.dump`. Il dump non viene mai scritto sulla SD.
+- **Sulla microSD**, nella cartella `backup/` del progetto, mentre i dati stanno sull'SSD: `pg_dump -Fc` in `backup/db/kilowatto-YYYY-MM-DD.dump`. Si scrive un file `.part`, rinominato solo a dump riuscito.
   - `pg_dump` deve avere la stessa major version del server.
-- **Google Drive con OAuth utente** tramite rclone: autorizzazione una tantum con `rclone config`, file di configurazione montato nel container. I service account non hanno spazio su "My Drive", quindi non si usano.
+- **Limite accettato:** i due dischi stanno nello stesso Pi. Una copia manuale ogni tanto su un PC copre furto, incendio e sovratensioni.
 - **Conservazione:** 7 copie giornaliere e 4 settimanali (quelle della domenica). Le più vecchie vengono cancellate dallo script.
 - Nessuna cifratura.
-- **Configurazione:** insieme al dump si carica `config/` (`devices.yaml`, override di Postgres). `.env` **non** si carica perché contiene segreti: va custodito a parte, per esempio in un password manager.
+- **Configurazione:** insieme al dump si salva un archivio con `config/` e `.env`. Contiene segreti in chiaro: file leggibili solo dal proprietario (0600).
 - **Ripristino documentato e provato almeno una volta:**
   1. container TimescaleDB con la **stessa versione dell'estensione**;
   2. `SELECT timescaledb_pre_restore();`
@@ -527,7 +527,7 @@ Non c'è un alert sul SOC basso: la batteria arriva al minimo (5 %) ogni notte, 
   - gli alert;
   - il cron del backup.
 
-  L'immagine contiene anche `postgresql-client` (stessa major del server) e `rclone`. Il container:
+  L'immagine contiene anche `postgresql-client` (stessa major del server). Il container:
   - pubblica la porta **3000** in HTTP, per l'interfaccia e per `/ingest/ht`;
   - ha un healthcheck su `/api/health`;
   - dipende da `timescaledb` (healthy).
@@ -552,5 +552,5 @@ Non c'è un alert sul SOC basso: la batteria arriva al minimo (5 %) ogni notte, 
 | 4 | Configurare il report URL sull'H&T (*External power supply* già attivato; verificare `external_power: 1`) | utente | push dei dati della camera |
 | 5 | Sostituire l'H&T con un sensore sempre acceso (facoltativo) | utente | lettura continua della camera |
 | 6 | Unit id Modbus ed elenco degli stati normali dell'inverter | implementazione | connessione e alert |
-| 7 | Bot Telegram, OAuth di rclone, IP fissi nel DHCP | utente | alert, backup, push dell'H&T |
+| 7 | Bot Telegram, IP fissi nel DHCP | utente | alert, backup, push dell'H&T |
 | 8 | Acquisto dell'SSD e migrazione | utente | durata del sistema |

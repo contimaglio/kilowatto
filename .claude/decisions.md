@@ -28,7 +28,7 @@ Formato: decisione, poi motivazione.
 - **Scrittura a blocchi: flush ogni 5 minuti e flush su SIGTERM.** Il tempo reale si serve dalla memoria.
   Perché: meno scritture sulla SD; al massimo 5 minuti di dati persi se va via la corrente.
 - **Conservazione: dati grezzi per 1 anno, compressi dopo 7 giorni; aggregati orari e giornalieri per sempre.**
-- **Backup: `pg_dump -Fc | rclone rcat` su Google Drive, con OAuth utente; 7 copie giornaliere e 4 settimanali.**
+- **Backup: `pg_dump -Fc | rclone rcat` su Google Drive, con OAuth utente; 7 copie giornaliere e 4 settimanali.** (Superata il 2026-12-30: backup sulla microSD.)
   Perché: i service account non hanno spazio su "My Drive"; lo streaming evita di scrivere il dump sulla SD.
 - **Alert Telegram:**
   - prelievo dalla rete > 3,5 kW (rischio di distacco del contatore);
@@ -180,3 +180,14 @@ Formato: decisione, poi motivazione.
 - `POST /api/relay/:code` accetta solo un corpo JSON e IP privati: l'interfaccia non ha autenticazione, e così un sito esterno aperto nel browser non può comandare la luce (servirebbe un preflight CORS, mai concesso).
 - Una lettura iniziata prima di un comando si scarta: potrebbe riportare lo stato vecchio.
 - Se resta offline per 10 min vale l'alert Telegram generale, come per gli altri dispositivi.
+
+## Refoss bloccato: colpa del Cudy, non di kilowatto (2026-12-30)
+- Il Cudy (Wi-Fi di Refoss, Shelly EM e inverter) scollegava tutti i client ogni 4 h e 8 s: nel suo registro `ubus_handle_cleanup` segue subito il rinnovo DHCP della sua WAN (lease 7200 s, un rinnovo ogni ora, uno su quattro scollega). Il Refoss a volte non rientrava (24, 26 e 30/12): ritentava ogni 5 s senza essere ammesso, finché non gli si toglieva corrente.
+- Rimedio: IP statico 192.168.77.96 sul Cudy (prima 192.168.77.101 in DHCP), fuori dall'intervallo DHCP 100–199. La sola prenotazione non basta: i rinnovi continuerebbero.
+- Le interruzioni di internet ogni 4 h al minuto :44:30 (vista Internet) sono un fenomeno distinto, non spiegato.
+
+## Backup sulla microSD, niente Google Drive (2026-12-30)
+- Scelta dell'utente: rclone con OAuth era troppo complicato (non era mai stato autorizzato, e con rclone non configurato la pipe faceva cadere l'app con EPIPE). Ora i file si scrivono in `backup/` del progetto, che sta sulla microSD, mentre i dati stanno sull'SSD. rclone tolto da immagine, compose e documentazione.
+- `.env` incluso nell'archivio della configurazione, su richiesta dell'utente: file con permessi 0600.
+- File `.part` rinominato solo alla fine: un backup interrotto non sostituisce quello buono dello stesso giorno.
+- Limite noto: i dischi stanno nello stesso Pi. Consigliata una copia manuale ogni tanto sul PC.

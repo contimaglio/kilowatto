@@ -27,7 +27,7 @@
   - [x] build dell'immagine e `docker compose up`: entrambi healthy, tuning §5.5 applicato, TimescaleDB 2.32.3 (2026-12-18)
   - [x] integrazione con TimescaleDB: migrazioni (non rieseguite al riavvio), hypertable, 3 continuous aggregate, 7 policy; ingest H&T → buffer → flush; flush su SIGTERM (0 righe perse); KPI giorno/mese esatti su contatori sintetici; serie a 5m; lettura reale della stazione Toscana con fuso corretto
   - [x] procedura di ripristino del README (pre_restore, pg_restore, post_restore): conteggi identici, refresh delle continuous aggregate ok
-  - [ ] backup reale su Google Drive (serve l'OAuth di rclone)
+  - [x] ~~backup reale su Google Drive~~ (sostituito dalla microSD)
   - [ ] primo avvio sul Pi con i dispositivi reali (unit id Modbus, report H&T, Toscana)
 
 ## TODO esterni (a carico dell'utente)
@@ -40,7 +40,7 @@
 - [ ] H&T: configurare il report URL `http://<ip-pi>:3000/ingest/ht` (serve l'IP fisso del Pi)
 - [ ] Prenotare nel DHCP gli IP fissi per il Pi e per l'H&T (192.168.77.107)
 - [ ] Creare il bot Telegram (token e chat id)
-- [ ] Autorizzare rclone su Google Drive (OAuth)
+- [x] ~~Autorizzare rclone su Google Drive~~ (non serve più)
 - [ ] Acquistare l'SSD e migrare il sistema
 
 ## Refoss EM06P (installato il 2026-12-19)
@@ -180,3 +180,10 @@ Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dal
 - [x] Interruttore spostato sotto i consumi (richiesta dell'utente)
 - [x] Commit e push dello spostamento
 - [ ] Sul Pi: git pull, up --build
+
+## Refoss bloccato (2026-12-30)
+- [x] Diagnosi dal registro del Cudy; IP statico impostato dall'utente, Refoss tornato
+- [ ] Dal 2026-12-31: verificare che siano spariti i buchi ogni 4 h di inverter e Shelly EM (previsti alle 14:52 e 18:53 del 30/12, poi ogni 4 h)
+- [x] Backup spostato sulla microSD (`backup/`, con .env); tolti rclone e Google Drive
+- [x] Commit e push
+- [ ] Sul Pi: git pull, up --build, backup manuale di prova

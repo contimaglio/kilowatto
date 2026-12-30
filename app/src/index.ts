@@ -194,7 +194,8 @@ async function main(): Promise<void> {
 
 function backupOptions(cfg: ReturnType<typeof loadConfig>) {
   return {
-    remote: cfg.env.BACKUP_REMOTE,
+    dir: cfg.env.BACKUP_DIR,
+    envFile: cfg.env.ENV_FILE,
     configDir: cfg.env.CONFIG_DIR,
     keepDaily: cfg.env.BACKUP_KEEP_DAILY,
     keepWeekly: cfg.env.BACKUP_KEEP_WEEKLY,

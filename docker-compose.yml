@@ -95,8 +95,10 @@ services:
       - "${HTTP_PUBLISH:-3000}:3000"
     volumes:
       - ./config:/app/config:ro
-      # rclone aggiorna il token OAuth nel file: il mount deve essere scrivibile.
-      - ./rclone:/config/rclone
+      # Backup (spec §7): resta nella cartella del progetto, sulla SD, mentre i dati stanno sull'SSD.
+      - ./backup:/backup
+      # Solo per includerlo nel backup della configurazione.
+      - ./.env:/app/.env:ro
       # Solo per misurare lo spazio libero del disco dei dati (alert disk_free_pct).
       - type: bind
         source: ${DATA_DIR:-./data}

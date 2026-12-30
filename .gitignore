@@ -3,7 +3,9 @@ dist/
 app/public/
 *.log
 .env
-rclone/rclone.conf
+# Backup (con la / iniziale: app/src/backup è codice)
+/backup/*
+!/backup/.gitkeep
 data/
 coverage/
 .DS_Store

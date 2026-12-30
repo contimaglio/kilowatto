@@ -7,7 +7,7 @@ Monitoraggio energetico di casa su Raspberry Pi 4. Legge i dati da:
 - Shelly 1PM (luce esterna, che si può accendere e spegnere dall'interfaccia);
 - stazione meteo della Regione Toscana.
 
-I dati vengono salvati in TimescaleDB. Un'interfaccia web responsive mostra flussi, KPI, consumi, diagnostica dell'impianto e correlazioni col meteo, e gli alert arrivano su Telegram. Il backup giornaliero va su Google Drive.
+I dati vengono salvati in TimescaleDB. Un'interfaccia web responsive mostra flussi, KPI, consumi, diagnostica dell'impianto e correlazioni col meteo, e gli alert arrivano su Telegram. Il backup giornaliero va sulla microSD, separata dall'SSD dei dati.
 
 Le specifiche complete sono in [specs.md](specs.md).
 
@@ -17,7 +17,7 @@ Le specifiche complete sono in [specs.md](specs.md).
 │  ├─ collector  ──buffer 5 min──▶ measurement   │
 │  ├─ API + UI :3000             continuous agg. │
 │  ├─ alert ─▶ Telegram                          │
-│  └─ backup 03:30 ─▶ rclone ─▶ Google Drive     │
+│  └─ backup 03:30 ─▶ microSD (backup/)          │
 └────────────────────────────────────────────────┘
    ▲ Modbus 6607   ▲ HTTP poll   ▲ push /ingest/ht   ▲ JSON
    inverter        Shelly EM     Shelly H&T          Regione Toscana
@@ -86,7 +86,7 @@ cd ~/kilowatto
 cp .env.example .env
 nano .env                                      # IP, password del DB, Telegram, ...
 nano config/devices.yaml                       # controlla dispositivi e soglie
-mkdir -p data/postgres rclone                  # se DATA_DIR punta altrove: mkdir -p <DATA_DIR>/postgres
+mkdir -p data/postgres                         # se DATA_DIR punta altrove: mkdir -p <DATA_DIR>/postgres
 docker compose up -d --build
 ```
 
@@ -112,10 +112,10 @@ La prima build sul Pi richiede qualche minuto. Al primo avvio:
 | `PGPASSWORD` | password del database: sceglila tu, prima del primo avvio |
 | `DATA_DIR` | cartella dei dati di PostgreSQL sull'host (vedi §6) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | alert; se vuoti, gli alert finiscono solo nel log |
-| `BACKUP_ENABLED`, `BACKUP_REMOTE` | backup su Google Drive |
+| `BACKUP_ENABLED` | backup giornaliero nella cartella `backup/` (vedi §5) |
 | `LOG_LEVEL` | `warn` di default |
 
-`.env` contiene segreti: **non va nel backup né in git**. Conservane una copia in un password manager.
+`.env` contiene segreti: **non va in git**. È incluso nel backup (§5), quindi anche la cartella `backup/` va trattata come riservata.
 
 ### 2.2 `config/devices.yaml`
 Contiene i dispositivi, il flag dei KPI e le soglie degli alert. Ogni voce ha un `code`, che identifica il dispositivo nel database: **non cambiarlo dopo il primo avvio**. Un nuovo Shelly dello stesso tipo si aggiunge con una nuova voce, senza toccare il codice. Dopo ogni modifica: `docker compose restart app`.
@@ -175,49 +175,34 @@ Basta che risponda su `http://<ip>/status`. Imposta `SHELLY_LIGHT_HOST` in `.env
 
 ---
 
-## 5. Backup su Google Drive
+## 5. Backup sulla microSD
 
-Ogni notte alle 03:30 l'app esegue `pg_dump -Fc | rclone rcat`: il dump va direttamente su Drive, senza file temporanei sulla SD. Insieme al dump carica un archivio di `config/`. Conserva 7 copie giornaliere e 4 domenicali.
+Ogni notte alle 03:30 l'app salva nella cartella `backup/` del progetto:
 
 ```
-gdrive:kilowatto/db/kilowatto-AAAA-MM-GG.dump
-gdrive:kilowatto/config/kilowatto-config-AAAA-MM-GG.tar.gz
+backup/db/kilowatto-AAAA-MM-GG.dump                    database (pg_dump -Fc)
+backup/config/kilowatto-config-AAAA-MM-GG.tar.gz       config/ e .env
 ```
 
-### 5.1 Autorizzare rclone (una volta sola)
-Il Pi non ha un browser, quindi l'accesso a Google si fa dal PC. La configurazione però parte sul Pi, perché è lui a indicare il comando esatto da lanciare sul PC (scope compreso).
+Conserva 7 copie giornaliere e 4 domenicali. Con i dati sull'SSD (`DATA_DIR`, §6.2) e il progetto sulla microSD, le copie stanno su un disco diverso dai dati.
 
-1. **Sul Pi** avvia la configurazione:
-   ```sh
-   cd ~/kilowatto
-   sudo chown 1000:1000 rclone            # l'app gira come utente 1000
-   docker compose run --rm --no-deps --entrypoint rclone app config
-   ```
-   Rispondi così:
-   - `n` (new remote), nome **`gdrive`**: deve coincidere con `BACKUP_REMOTE` in `.env`;
-   - storage `drive`;
-   - `client_id` e `client_secret` vuoti;
-   - scope **`drive.file`**: rclone vede solo i file che crea lui;
-   - `service_account_file` vuoto, *Edit advanced config?* `n`;
-   - *Use web browser to automatically authenticate?* **`n`**: rclone stampa un comando del tipo `rclone authorize "drive" "eyJzY29wZSI6..."`.
-2. **Sul PC**, con [rclone](https://rclone.org/downloads/) installato, lancia **esattamente** quel comando. Si apre il browser: accedi con l'account Google su cui vuoi i backup. Il terminale stampa un token JSON.
-3. **Sul Pi** incolla il token alla domanda `config_token>`, poi *Shared Drive?* `n`, *Keep this remote?* `y` e `q` per uscire.
-   Controlla che il file esista: `ls -l rclone/rclone.conf`.
-4. Prova un backup manuale:
-   ```sh
-   docker compose exec app node dist/index.js backup
-   ```
-5. In `.env` imposta `BACKUP_ENABLED=true`, poi `docker compose up -d`.
+- Si attiva con `BACKUP_ENABLED=true` in `.env`, poi `docker compose up -d`.
+- Prova: `docker compose exec app node dist/index.js backup`, che deve stampare `"ok":true`. Se dà `permission denied`: `sudo chown -R 1000:1000 backup` (l'app gira come utente 1000).
+- L'esito dell'ultimo backup è visibile nel menu **Sistema**. Se un backup fallisce arriva un alert.
+- L'archivio della configurazione contiene `.env`, quindi le password in chiaro: i file sono leggibili solo dall'utente 1000.
 
-L'esito dell'ultimo backup è visibile nel menu **Sistema**. Se un backup fallisce arriva un alert.
+**Copia fuori dal Pi.** I due dischi stanno nello stesso Pi: una sovratensione, un furto o un incendio li colpisce entrambi. Ogni tanto copia la cartella su un PC, per esempio:
+```sh
+scp -r <utente>@<ip-pi>:kilowatto/backup ./kilowatto-backup
+```
 
-### 5.2 Ripristino
-Il server deve avere **la stessa versione di TimescaleDB** del backup: è fissata nel compose, `2.32.3-pg16`. Il dump passa in streaming da Drive al database, senza file intermedi.
+### 5.1 Ripristino
+Il server deve avere **la stessa versione di TimescaleDB** del backup: è fissata nel compose, `2.32.3-pg16`.
 
 ```sh
 cd ~/kilowatto
 docker compose stop app
-DUMP=gdrive:kilowatto/db/kilowatto-AAAA-MM-GG.dump
+DUMP=backup/db/kilowatto-AAAA-MM-GG.dump
 
 # database vuoto (ATTENZIONE: cancella i dati attuali)
 docker compose exec -T timescaledb psql -U kilowatto -d postgres \
@@ -225,15 +210,14 @@ docker compose exec -T timescaledb psql -U kilowatto -d postgres \
 docker compose exec -T timescaledb psql -U kilowatto -d kilowatto \
   -c "CREATE EXTENSION IF NOT EXISTS timescaledb;" -c "SELECT timescaledb_pre_restore();"
 
-docker compose run --rm --no-deps -T --entrypoint rclone app cat "$DUMP" \
-  | docker compose exec -T timescaledb pg_restore -U kilowatto -d kilowatto --no-owner
+docker compose exec -T timescaledb pg_restore -U kilowatto -d kilowatto --no-owner < "$DUMP"
 
 docker compose exec -T timescaledb psql -U kilowatto -d kilowatto -c "SELECT timescaledb_post_restore();"
 docker compose start app
 ```
 - Sostituisci `kilowatto` con i valori di `PGUSER` e `PGDATABASE`, se li hai cambiati.
 - Un messaggio su `extension "timescaledb" already exists` durante `pg_restore` è normale.
-- Per recuperare la configurazione: `rclone cat gdrive:kilowatto/config/kilowatto-config-AAAA-MM-GG.tar.gz | tar -xz -C config/`.
+- Per recuperare `config/` e `.env`, **sovrascrivendo quelli attuali**: `tar -xzf backup/config/kilowatto-config-AAAA-MM-GG.tar.gz -C ~/kilowatto`.
 
 **Prova il ripristino almeno una volta**, per esempio su un PC con Docker: un backup mai ripristinato non è un backup.
 
@@ -279,7 +263,7 @@ Non usare `RequiresMountsFor=/mnt/ssd` su `docker.service`: bloccherebbe **tutti
 
 ### 6.3 (B) Tutto il sistema sull'SSD
 1. `docker compose down`.
-2. Clona l'intera SD sull'SSD (*SD Card Copier*, oppure `rpi-clone`), oppure installa il sistema da zero sull'SSD e copia `~/kilowatto`: la cartella `DATA_DIR`, `.env`, `config/` e `rclone/`.
+2. Clona l'intera SD sull'SSD (*SD Card Copier*, oppure `rpi-clone`), oppure installa il sistema da zero sull'SSD e copia `~/kilowatto`: la cartella `DATA_DIR`, `.env`, `config/` e `backup/`. Attenzione: così dati e backup finiscono sullo stesso disco; copia `backup/` altrove (§5).
 3. Configura l'avvio da USB: `sudo rpi-eeprom-update -a`, poi `sudo raspi-config` → *Advanced* → *Boot Order* → *USB Boot*.
 4. Se i dati stanno su un altro percorso, aggiorna `DATA_DIR` in `.env`.
 5. `docker compose up -d` e verifica `/api/health` e i grafici storici.

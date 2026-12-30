@@ -4,10 +4,6 @@
 # poi nel runtime finiscono solo dist/, public/, migrazioni e le dipendenze di produzione.
 
 ARG NODE_VERSION=24
-# rclone ufficiale (binario statico, multi-arch): quello di Debian è fermo alla 1.60 (2022).
-ARG RCLONE_VERSION=1.76
-
-FROM rclone/rclone:${RCLONE_VERSION} AS rclone
 
 # ---------- build: frontend + backend ----------
 FROM node:${NODE_VERSION}-trixie-slim AS build
@@ -38,11 +34,8 @@ RUN apt-get update \
  && apt-get purge -y curl gnupg && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 
-COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
-
 WORKDIR /app
-ENV NODE_ENV=production \
-    RCLONE_CONFIG=/config/rclone/rclone.conf
+ENV NODE_ENV=production
 COPY --from=build /src/node_modules ./node_modules
 COPY --from=build /src/app/package.json ./package.json
 COPY --from=build /src/app/dist ./dist
@@ -52,7 +45,7 @@ COPY --from=build /src/BUILD_TIME ./BUILD_TIME
 COPY docker/entrypoint.sh /usr/local/bin/kilowatto-entrypoint
 RUN chmod 0755 /usr/local/bin/kilowatto-entrypoint \
  && rm -rf node_modules/@kilowatto \
- && install -d -o node -g node /app/config /config/rclone
+ && install -d -o node -g node /app/config /backup
 
 USER node
 EXPOSE 3000

@@ -197,7 +197,9 @@ const envSchema = z.object({
     .string()
     .default('false')
     .transform((v) => v === 'true' || v === '1'),
-  BACKUP_REMOTE: z.string().default('gdrive:kilowatto'),
+  /** Nel container: la cartella backup/ del progetto e il file .env, montati dal compose. */
+  BACKUP_DIR: z.string().default('/backup'),
+  ENV_FILE: z.string().default('/app/.env'),
   BACKUP_CRON: z.string().default('30 3 * * *'),
   BACKUP_KEEP_DAILY: intLike.default(7),
   BACKUP_KEEP_WEEKLY: intLike.default(4),

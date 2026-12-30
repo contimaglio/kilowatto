@@ -6,7 +6,7 @@ app/public
 .env
 .env.*
 data
-rclone
+backup
 config
 **/*.log
 coverage
