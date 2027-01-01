@@ -215,3 +215,9 @@ Formato: decisione, poi motivazione.
 - Porta 3000 in chiaro invece della 3001: la 3001 ha un certificato autofirmato, che il WebSocket di Node accetta solo togliendo la verifica a tutto il processo.
 - Mai "offline" per la TV: spenta di solito non risponde. Servono due letture a vuoto, perché il Wi-Fi può cadere per qualche secondo.
 - Ore al giorno calcolate nell'interfaccia dagli eventi: nessuna tabella o metrica in più. Limite: se kilowatto è fermo mentre la TV si spegne, lo spegnimento risulta al riavvio.
+
+## App attiva sulla TV, con storico (2027-01-01)
+- Scelta dell'utente, dopo l'avviso sulla privacy: sostituisce la decisione precedente di scartare il nome dell'app. Non si leggono canale e titoli.
+- Storico limitato a 30 giorni (`app_history_days`): è un registro di abitudini e serve solo per le ore per app. I dump dei backup lo contengono finché non vengono ruotati.
+- L'evento si salva solo se cambia il valore numerico, quindi ogni app ha un hash del suo id; l'etichetta è l'id grezzo e il nome leggibile sta nell'interfaccia, così si può correggere senza toccare i dati.
+- Limite di /api/events da 500 a 5000: i cambi di app sono frequenti e avrebbero spinto fuori gli eventi dell'inverter nella vista Impianto, che filtra dopo la lettura (e ne mostra al massimo 500).

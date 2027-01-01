@@ -11,6 +11,7 @@ import { loadConfig } from './config.js';
 import { createLogger } from './logger.js';
 import { createPool, waitForDb } from './db/pool.js';
 import { runMigrations } from './db/migrate.js';
+import { pruneEvents } from './db/retention.js';
 import { Registry } from './db/registry.js';
 import { Store } from './store.js';
 import type { Driver } from './drivers/types.js';
@@ -166,6 +167,15 @@ async function main(): Promise<void> {
     log.warn('backup disattivato (BACKUP_ENABLED=false)');
   }
 
+  // --- Storico delle app della TV: si cancella da solo (all'avvio e ogni notte, prima del backup) ---
+  const pruneTvApps = async () => {
+    for (const d of cfg.devices) {
+      if (d.driver === 'lg-webos') await pruneEvents(pool, registry.require(metricKey(d.code, 'app')).id, d.app_history_days);
+    }
+  };
+  await pruneTvApps();
+  const pruneCron = new Cron('15 3 * * *', { timezone: cfg.timezone, protect: true }, pruneTvApps);
+
   // --- API e interfaccia ---
   const queries = new QueryService(pool, registry, store, cfg.timezone, inverterCode, cfg.kpi.yield_includes_battery);
   const { app, closeStreams } = await createServer({
@@ -212,6 +222,7 @@ async function main(): Promise<void> {
     clearInterval(flushTimer);
     startupAbort.abort();
     backupCron?.stop();
+    pruneCron.stop();
     derived.stop();
     surplus?.stop();
     alerts.stop();

@@ -165,11 +165,11 @@ Non si acquisiscono:
 
 ### 3.3d TV LG
 
-- Driver `lg-webos`: ogni 30 s apre il canale locale della TV (`ws://<ip>:3000`, protocollo SSAP non documentato da LG) e chiede l'app in primo piano: se c'è, la TV è accesa. Il nome dell'app si scarta subito. Permessi: solo letture, nessun comando (`getPowerState` con questi risponde 401).
-- Metrica `on` (stato 0/1, un evento a ogni cambio). Standby (nessuna app in primo piano) = spenta.
+- Driver `lg-webos`: ogni 30 s apre il canale locale della TV (`ws://<ip>:3000`, protocollo SSAP non documentato da LG) e chiede l'app in primo piano: se c'è, la TV è accesa. Permessi: solo letture, nessun comando (`getPowerState` con questi risponde 401).
+- Metriche `on` (stato 0/1) e `app` (valore = hash dell'id, etichetta = id dell'app, 0 = nessuna), un evento a ogni cambio. Gli eventi `app` si cancellano dopo `app_history_days` giorni (default 30), all'avvio e ogni notte alle 03:15. Standby (nessuna app in primo piano) = spenta.
 - Spenta anche dopo due letture di fila senza connessione, con l'ora della prima. Spenta e fuori rete non si distinguono: nessun alert "offline".
 - Chiave ottenuta una volta con `tv-pair`. Se la TV la rifiuta si riprova dopo un'ora, per non far comparire di continuo la richiesta sullo schermo.
-- Nella vista Ora: stato e ore di oggi; al tocco, ore degli ultimi 14 giorni e orari di accensione. Niente consumi: la TV non li fornisce.
+- Nella vista Ora: stato, app in uso e ore di oggi; al tocco, ore degli ultimi 14 giorni divise per app e orari di accensione. Niente consumi: la TV non li fornisce.
 
 ### 3.4 Regione Toscana (stazione TOS11000045)
 

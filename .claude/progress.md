@@ -216,3 +216,13 @@ TV 50NANO756PR (webOS 6), trovata su 192.168.77.111 (MAC 24:e8:53:b1:2e:0e); Web
 - [x] Router: IP fisso per la TV: 192.168.77.97 (prenotato dall'utente; prima .111)
 - [x] Commit e push (insieme al surplus)
 - [ ] Sul Pi: TV sul .97, LG_TV_HOST e LG_TV_KEY in .env, git pull, up -d --build; controllare il riquadro TV
+
+## App attiva sulla TV, con storico (2027-01-01)
+Scelta dell'utente: app con storico (ore per app), cancellazione automatica dopo 30 giorni.
+- [x] Driver: metrica `app` (evento a ogni cambio, id dell'app come etichetta), test
+- [x] Cancellazione automatica (`app_history_days`), test
+- [x] Riquadro TV: app attuale e ore per app; eventi esclusi dalla vista Impianto
+- [x] README, specs, decisions
+- [x] Controlli, verifica visiva (dati finti; la DELETE non è provata su un DB vero), lettura sulla TV vera
+- [x] Commit e push
+- [ ] Sul Pi: git pull, up -d --build; controllare app in uso e, dopo 30 giorni, la cancellazione

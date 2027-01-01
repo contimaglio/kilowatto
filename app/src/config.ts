@@ -102,7 +102,7 @@ const vimarThermostatDevice = z.object({
   offline_min: numLike.positive().default(60),
 });
 
-/** TV LG webOS: solo accesa/spenta. Vuoti = TV non letta, senza bloccare l'avvio. */
+/** TV LG webOS: accesa/spenta e app in uso. Vuoti = TV non letta, senza bloccare l'avvio. */
 const lgTvDevice = z.object({
   code: z.string().min(1),
   driver: z.literal('lg-webos'),
@@ -110,6 +110,8 @@ const lgTvDevice = z.object({
   host: z.string().default(''),
   /** Chiave ottenuta con il comando tv-pair. */
   key: z.string().default(''),
+  /** Giorni di storico delle app usate, poi si cancella. */
+  app_history_days: intLike.min(1).default(30),
   interval_sec: intLike.min(10).default(30),
   timeout_ms: intLike.default(5000),
 });

@@ -99,12 +99,11 @@ function session<T>(
 }
 
 /**
- * true se la TV è accesa, cioè se c'è un'app (o un ingresso) in primo piano; in standby il campo è vuoto.
+ * Id dell'app (o dell'ingresso) in primo piano, es. "netflix"; vuoto in standby. Se c'è, la TV è accesa.
  * È il ripiego usato da Home Assistant: getPowerState è negato (401) con i soli permessi di lettura.
- * Il nome dell'app si scarta qui: non va salvato né scritto nei log.
  */
-export function readTvOn(host: string, key: string, timeoutMs: number, socket: SocketFactory = defaultSocket): Promise<boolean> {
-  return session<boolean>(host, key, timeoutMs, socket, (msg, send, done) => {
+export function readForegroundApp(host: string, key: string, timeoutMs: number, socket: SocketFactory = defaultSocket): Promise<string> {
+  return session<string>(host, key, timeoutMs, socket, (msg, send, done) => {
     if (msg.id === 'register') {
       if (msg.type === 'registered') {
         send(JSON.stringify({ type: 'request', id: 'foreground', uri: 'ssap://com.webos.applicationManager/getForegroundAppInfo' }));
@@ -115,7 +114,7 @@ export function readTvOn(host: string, key: string, timeoutMs: number, socket: S
     } else if (msg.id === 'foreground') {
       const app = msg.payload?.appId;
       if (msg.type === 'error' || typeof app !== 'string') throw new Error(msg.error ?? "risposta senza l'app in primo piano");
-      done(app !== '');
+      done(app);
     }
   });
 }

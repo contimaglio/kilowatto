@@ -101,12 +101,13 @@ devices:
     interval_sec: 30
     servers: [1.1.1.1, 8.8.8.8]   # a turno
 
-  # TV LG: solo accesa/spenta, in rete locale. La chiave si ottiene con il comando tv-pair (README §3.6).
+  # TV LG: accesa/spenta e app in uso, in rete locale. La chiave si ottiene con il comando tv-pair (README §3.6).
   - code: tv
     driver: lg-webos
     name: TV
     host: ${LG_TV_HOST:-}
     key: ${LG_TV_KEY:-}
+    app_history_days: 30   # storico delle app usate, poi si cancella da solo
 
 kpi:
   # Spec §4.3, verificato il 2026-12-19 sui dati del Pi: 32106/32114 contano l'uscita AC

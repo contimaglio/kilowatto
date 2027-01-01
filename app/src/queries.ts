@@ -146,14 +146,14 @@ export class QueryService {
     }
   }
 
-  /** Ultimi 500 eventi del periodo; con `key` solo quelli di una metrica. */
+  /** Ultimi 5000 eventi del periodo; con `key` solo quelli di una metrica. */
   async events(from: number, to: number, key?: string): Promise<Array<{ t: number; key: string; name: string; value: number; label: string | null }>> {
     const metricId = key === undefined ? null : this.registry.get(key)?.id;
     if (metricId === undefined) return [];
     const res = await this.pool.query<{ t: Date; metric_id: number; value: number; label: string | null }>(
       `SELECT time AS t, metric_id, value, label FROM event
        WHERE time >= $1 AND time <= $2 AND ($3::smallint IS NULL OR metric_id = $3::smallint)
-       ORDER BY time DESC LIMIT 500`,
+       ORDER BY time DESC LIMIT 5000`,
       [new Date(from), new Date(to), metricId],
     );
     // Eventi di metriche non più acquisite (es. le impostazioni della batteria lette per qualche

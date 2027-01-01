@@ -1,13 +1,14 @@
 <script lang="ts">
-  /** TV accesa o spenta e ore di oggi; al tocco, ore al giorno e orari di accensione. */
+  /** TV accesa o spenta, app in uso e ore di oggi; al tocco, ore al giorno per app e orari di accensione. */
   import { onDestroy } from 'svelte';
   import BarChart from './BarChart.svelte';
   import Icon from './Icon.svelte';
   import { api } from '../lib/api';
+  import { SERIES_COLORS } from '../lib/chart';
   import { fmtDate, fmtDateTime, fmtDay, fmtDuration, fmtTime, isoDate } from '../lib/format';
   import { app, lv } from '../lib/live.svelte';
   import type { Outage } from '../lib/outages';
-  import { hoursByDay, onPeriods } from '../lib/tv';
+  import { appName, appPeriods, appSeries, hoursByDay, onPeriods } from '../lib/tv';
 
   interface Props {
     code: string;
@@ -24,6 +25,7 @@
   const problem = $derived(app.live?.devices.find((d) => d.code === code)?.lastError ?? null);
 
   let periods = $state<Outage[] | null>(null);
+  let apps = $state<Map<string, Outage[]>>(new Map());
   let now = $state(Date.now());
   let dialog: HTMLDialogElement | undefined = $state();
 
@@ -31,7 +33,10 @@
     try {
       const t = Date.now();
       // Un giorno in più: serve l'accensione che precede il primo giorno mostrato.
-      periods = onPeriods(await api.events(t - (DAYS + 1) * 86_400_000, t, key));
+      const from = t - (DAYS + 1) * 86_400_000;
+      const [onEvents, appEvents] = await Promise.all([api.events(from, t, key), api.events(from, t, `${code}.app`)]);
+      periods = onPeriods(onEvents);
+      apps = appPeriods(appEvents);
       now = t;
     } catch {
       /* restano i dati precedenti */
@@ -43,9 +48,13 @@
 
   const days = $derived(periods ? hoursByDay(periods, DAYS, now) : []);
   const todayMs = $derived((days.at(-1)?.hours ?? 0) * 3600_000);
+  const series = $derived(
+    appSeries(apps, days.map((d) => d.hours), DAYS, now).map((s, i) => ({ ...s, color: s.label === 'Altro' ? '--axis' : SERIES_COLORS[i]! })),
+  );
+  const current = $derived(on ? lv(`${code}.app`)?.label : undefined);
   const text = $derived.by(() => {
     if (on === null) return problem ? `Non letta: ${problem}` : 'In attesa della prima lettura';
-    return `${on ? 'Accesa' : 'Spenta'}${todayMs >= 60_000 ? ` · oggi ${fmtDuration(todayMs)}` : ''}`;
+    return `${on ? 'Accesa' : 'Spenta'}${current ? ` · ${appName(current)}` : ''}${todayMs >= 60_000 ? ` · oggi ${fmtDuration(todayMs)}` : ''}`;
   });
 </script>
 
@@ -65,9 +74,10 @@
     </div>
     <BarChart
       title="Ore di accensione"
-      subtitle={`Ultimi ${DAYS} giorni`}
+      subtitle={`Ultimi ${DAYS} giorni, per app`}
       categories={days.map((d) => ({ t: d.t, label: fmtDay(d.t), long: fmtDate(d.t) }))}
-      series={[{ label: 'Accesa', color: '--c-house', values: days.map((d) => d.hours) }]}
+      {series}
+      mode="stacked"
       unit="h"
       loading={periods === null}
     />

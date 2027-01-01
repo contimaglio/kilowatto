@@ -6,7 +6,7 @@ Monitoraggio energetico di casa su Raspberry Pi 4. Legge i dati da:
 - Shelly H&T (camera);
 - Shelly 1PM (luce esterna, che si può accendere e spegnere dall'interfaccia);
 - termostati Vimar 02912 dei due piani, dal cloud Vimar View;
-- TV LG webOS (accesa o spenta, ore al giorno);
+- TV LG webOS (accesa o spenta, app in uso, ore al giorno);
 - stazione meteo della Regione Toscana.
 
 I dati vengono salvati in TimescaleDB. Un'interfaccia web responsive mostra flussi, KPI, consumi, diagnostica dell'impianto e correlazioni col meteo, e gli alert arrivano su Telegram. Il backup giornaliero va sulla microSD, separata dall'SSD dei dati.
@@ -171,8 +171,9 @@ Imposta `VIMAR_EMAIL` e `VIMAR_PASSWORD` in `.env` (password tra virgolette sing
    Accetta la richiesta sullo schermo entro 60 secondi.
 3. Copia la riga `LG_TV_KEY=...` in `.env` e ripeti `docker compose up -d`.
 
-- kilowatto salva solo se la TV è accesa o spenta. Per capirlo chiede se c'è un'app in primo piano e ne scarta subito il nome.
-- La chiave permette solo letture, non comandi, ma può leggere anche app e canale in uso: trattala come una password.
+- kilowatto salva quando la TV è accesa e quale app o ingresso è in uso, non cosa viene guardato. Lo vede chiunque raggiunga l'interfaccia (LAN o Tailscale).
+- Lo storico delle app si cancella dopo `app_history_days` giorni (30, in `devices.yaml`); le copie nei backup restano finché ci sono i backup.
+- La chiave permette solo letture, non comandi, ma può leggere anche il canale in uso: trattala come una password.
 - Una TV spenta e una scollegata dalla rete non si distinguono: entrambe risultano "Spenta".
 
 ---
