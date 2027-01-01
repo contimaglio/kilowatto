@@ -101,10 +101,30 @@ devices:
     interval_sec: 30
     servers: [1.1.1.1, 8.8.8.8]   # a turno
 
+  # TV LG: solo accesa/spenta, in rete locale. La chiave si ottiene con il comando tv-pair (README §3.6).
+  - code: tv
+    driver: lg-webos
+    name: TV
+    host: ${LG_TV_HOST:-}
+    key: ${LG_TV_KEY:-}
+
 kpi:
   # Spec §4.3, verificato il 2026-12-19 sui dati del Pi: 32106/32114 contano l'uscita AC
   # dell'inverter (produzione FV − carica + scarica della batteria), quindi variante B.
   yield_includes_battery: true
+
+# Surplus fotovoltaico: prima la batteria, poi la pompa di calore (spec §4.4).
+# I termostati salgono rispetto al programma, sempre a tempo.
+surplus:
+  enabled: true          # false = solo comandi manuali
+  start_export_w: 1500   # immissione sempre sopra 1,5 kW (consumo della pompa di calore)…
+  start_min: 10          # …per 10 minuti…
+  start_soc_pct: 95      # …con la batteria almeno al 95 %
+  raise_c: 2             # aumento rispetto al programma
+  max_c: 21.5            # mai oltre
+  stop_min: 10           # fine: in media su 10 minuti la casa consuma più della produzione…
+  min_on_min: 30         # …ma non prima di 30 minuti
+  notify: true           # messaggio Telegram quando parte e quando finisce
 
 alerts:
   grid_import:

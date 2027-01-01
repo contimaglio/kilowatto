@@ -201,3 +201,17 @@ Formato: decisione, poi motivazione.
 - Rifiutati i comandi se il termostato non è in Programma o già a tempo. Limiti 15-23 °C (caldo) e 23-30 °C (freddo), più stretti di quelli Vimar.
 - Refresh token solo in memoria: un login (e forse un'email) a ogni riavvio, ma nessun segreto in più su disco.
 - Offline dopo 60 min, non 10: dipende da internet, per cui l'utente non vuole avvisi.
+
+## Surplus fotovoltaico alla pompa di calore (2027-01-01)
+- Soglie scelte dall'utente: immissione > 1,5 kW (consumo della pompa di calore) per 10 min e SOC >= 95 %, per dare la priorità alla batteria; aumento di 2 °C, perché con 1 °C il piano primo non partirebbe (programma 18, in casa 19,2). Prima scelta, poi cambiata: 1 kW e 1 °C. Con 1 kW, sullo storico 22/12-01/01 la condizione si verifica in 5 giorni su 11, per 15-55 min al giorno (senza contare l'effetto della pompa).
+- Fine su produzione < consumo (media di 10 min), non sul prelievo dalla rete: con la batteria carica il prelievo resterebbe a zero mentre la pompa scarica la batteria.
+- Inizio con ogni lettura sopra soglia ("per 10 minuti"), fine con la media: una nuvola breve non spegne.
+- Telegram all'inizio e alla fine, su richiesta dell'utente (periodo di prova); `notify: false` lo toglie.
+- Nessun comando allo spegnimento di kilowatto: l'aumento scade da solo sul termostato.
+
+## TV LG: acceso/spento dalla rete locale (2027-01-01)
+- Niente presa Tapo P100: non misura, quindi non distingue TV accesa e spenta. Lo stato lo dichiara la TV (webOS, WebSocket sulla 3000, quello incluso in Node: nessuna dipendenza).
+- `getPowerState` risponde 401 con READ_POWER_STATE e anche con tutti i permessi READ_* (provato sulla TV vera). L'utente ha autorizzato solo permessi di lettura, non l'elenco completo con i comandi: si legge l'app in primo piano (ripiego di Home Assistant) e si tiene solo presente/assente. Il nome non si salva: sono abitudini di chi è in casa.
+- Porta 3000 in chiaro invece della 3001: la 3001 ha un certificato autofirmato, che il WebSocket di Node accetta solo togliendo la verifica a tutto il processo.
+- Mai "offline" per la TV: spenta di solito non risponde. Servono due letture a vuoto, perché il Wi-Fi può cadere per qualche secondo.
+- Ore al giorno calcolate nell'interfaccia dagli eventi: nessuna tabella o metrica in più. Limite: se kilowatto è fermo mentre la TV si spegne, lo spegnimento risulta al riavvio.

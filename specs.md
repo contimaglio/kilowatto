@@ -17,6 +17,7 @@ Gira su un Raspberry Pi con Docker Compose, salva su TimescaleDB e offre un'inte
 | Misuratore di energia, 6 canali | Refoss **EM06P** (fw 2.1.13) | HTTP `GET /rpc/Refoss.Status.Get` | polling |
 | Temperatura e umidità della camera | Shelly H&T **Gen1** (SHHT-1, fw v1.14.0) | HTTP **push** (report URL) | push |
 | Luce esterna | Shelly **1PM** Gen1 (SHSW-PM, fw v1.14.0) | HTTP `GET /status`, `GET /relay/0?turn=on\|off` | polling + comando |
+| TV | LG 50NANO756PR (webOS 6) | WebSocket SSAP, porta 3000 | polling |
 | Stazione meteo | Regione Toscana, stazione `TOS11000045` | HTTP JSON | polling a orari fissi |
 
 Altri misuratori si aggiungono con la sola configurazione (vedi §2 e §5).
@@ -32,7 +33,7 @@ Altri misuratori si aggiungono con la sola configurazione (vedi §2 e §5).
   - token e chat id di Telegram;
   - percorso del volume dei dati.
 - `config/devices.yaml`: elenco dei dispositivi e delle metriche, con:
-  - id e tipo del driver (`huawei-modbus`, `shelly-gen1-em`, `shelly-gen1-ht`, `shelly-gen1-relay`, `vimar-thermostat`, `toscana-cfr`, `internet-dns`);
+  - id e tipo del driver (`huawei-modbus`, `shelly-gen1-em`, `shelly-gen1-ht`, `shelly-gen1-relay`, `vimar-thermostat`, `toscana-cfr`, `internet-dns`, `lg-webos`);
   - indirizzo;
   - intervallo di polling;
   - mappatura dei canali (per esempio EM canale 0 = pompa di calore, canale 1 = lavatrice+asciugatrice);
@@ -162,6 +163,14 @@ Non si acquisiscono:
 - Le due temperature si vedono nelle viste Ora (riquadro Ambiente) e Clima. Comando dalla vista Clima, **solo a tempo** (modalità "Timed manual", durata impostata sul termostato): alla scadenza il termostato torna da solo al programma, anche con il Pi fermo. Limiti: 15–23 °C in riscaldamento, 23–30 °C in raffrescamento.
 - Se il termostato è spento, in assenza, in riduzione o in manuale il comando viene rifiutato: sono scelte dell'utente.
 
+### 3.3d TV LG
+
+- Driver `lg-webos`: ogni 30 s apre il canale locale della TV (`ws://<ip>:3000`, protocollo SSAP non documentato da LG) e chiede l'app in primo piano: se c'è, la TV è accesa. Il nome dell'app si scarta subito. Permessi: solo letture, nessun comando (`getPowerState` con questi risponde 401).
+- Metrica `on` (stato 0/1, un evento a ogni cambio). Standby (nessuna app in primo piano) = spenta.
+- Spenta anche dopo due letture di fila senza connessione, con l'ora della prima. Spenta e fuori rete non si distinguono: nessun alert "offline".
+- Chiave ottenuta una volta con `tv-pair`. Se la TV la rifiuta si riprova dopo un'ora, per non far comparire di continuo la richiesta sullo schermo.
+- Nella vista Ora: stato e ore di oggi; al tocco, ore degli ultimi 14 giorni e orari di accensione. Niente consumi: la TV non li fornisce.
+
 ### 3.4 Regione Toscana (stazione TOS11000045)
 
 - **Endpoint:** `https://cfr.toscana.it/monitoraggio/actions.php?action=station&id=TOS11000045`. Restituisce JSON (anche se il content-type dichiarato è `text/html`) con **solo l'ultima lettura** di ogni sensore. Non c'è storico: un dato non letto è perso.
@@ -254,6 +263,19 @@ La variante si sceglie con un flag di configurazione (`yield_includes_battery`),
 - Cicli della batteria = `Δscaricata / capacità nominale` (capacità configurabile).
 - Rendimento FV = `produzione / radiazione solare` della stazione, in kWh per kWh/m². Serve solo come indicatore relativo (per confrontare i giorni), non come performance ratio assoluto.
 - Consumi dei carichi misurati (Shelly EM e Refoss EM06P), calcolati dai delta dei contatori di energia. "Non misurato" = consumo della casa − somma dei carichi (i circuiti si assumono separati).
+
+---
+
+### 4.4 Surplus fotovoltaico alla pompa di calore
+
+Priorità: casa, poi batteria, poi pompa di calore. Parametri in `devices.yaml` (`surplus`), controllo ogni 30 s.
+
+- **Parte** se per 10 minuti di fila ogni lettura dell'immissione supera 1,5 kW (circa il consumo della pompa di calore) e il SOC è almeno al 95 %.
+- **Effetto:** ogni termostato in Programma e in riscaldamento passa alla temperatura del programma + 2 °C, al massimo 21,5 °C, con il comando a tempo (§3.3c). Un piano che ha già quella temperatura non si tocca. Se il comando scade e il surplus continua, si ripete.
+- **Finisce**, dopo almeno 30 minuti, quando in media su 10 minuti la casa consuma più della produzione (la differenza verrebbe da batteria o rete), oppure se l'inverter non dà letture da 10 minuti: i termostati tornano al programma.
+- **L'utente ha la precedenza:** un termostato già comandato a mano non si tocca; se annulla o cambia l'aumento, su quel piano non si ripete fino al giorno dopo.
+- Con kilowatto fermo il comando scade da solo. Dopo un riavvio un aumento in corso si considera dell'utente e si lascia scadere.
+- Ogni inizio e fine è un evento (`surplus.active`) e un messaggio Telegram (`notify`): all'inizio temperature richieste e attuali, immissione e SOC; alla fine durata, motivo e temperature. Un comando ripetuto alla scadenza non si notifica. In raffrescamento non fa nulla.
 
 ---
 

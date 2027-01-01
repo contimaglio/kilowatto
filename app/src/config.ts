@@ -102,6 +102,18 @@ const vimarThermostatDevice = z.object({
   offline_min: numLike.positive().default(60),
 });
 
+/** TV LG webOS: solo accesa/spenta. Vuoti = TV non letta, senza bloccare l'avvio. */
+const lgTvDevice = z.object({
+  code: z.string().min(1),
+  driver: z.literal('lg-webos'),
+  name: z.string(),
+  host: z.string().default(''),
+  /** Chiave ottenuta con il comando tv-pair. */
+  key: z.string().default(''),
+  interval_sec: intLike.min(10).default(30),
+  timeout_ms: intLike.default(5000),
+});
+
 const toscanaDevice = z.object({
   code: z.string().min(1),
   driver: z.literal('toscana-cfr'),
@@ -127,7 +139,7 @@ const internetDevice = z.object({
   query: z.string().regex(/^[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/i).default('dns.google'),
 });
 
-const deviceSchema = z.discriminatedUnion('driver', [huaweiDevice, shellyEmDevice, refossEm06pDevice, shellyHtDevice, shellyRelayDevice, vimarThermostatDevice, toscanaDevice, internetDevice]);
+const deviceSchema = z.discriminatedUnion('driver', [huaweiDevice, shellyEmDevice, refossEm06pDevice, shellyHtDevice, shellyRelayDevice, vimarThermostatDevice, toscanaDevice, internetDevice, lgTvDevice]);
 
 const DEFAULT_NORMAL_STATES = [
   0x0000, 0x0001, 0x0002, 0x0003, 0x0100, 0x0200, 0x0201, 0x0202, 0x0401, 0x0402, 0x0403, 0x0404, 0x0405,
@@ -175,6 +187,23 @@ const alertsSchema = z.object({
   disk_free_pct: numLike.default(15),
 });
 
+/** Surplus fotovoltaico alla pompa di calore, attraverso i termostati (spec §4.4). */
+const surplusSchema = z.object({
+  enabled: z.boolean().default(false),
+  /** Parte se l'immissione resta sopra start_export_w per start_min, con la batteria almeno a start_soc_pct. */
+  start_export_w: numLike.positive().default(1500),
+  start_min: numLike.positive().default(10),
+  start_soc_pct: numLike.min(0).max(100).default(95),
+  /** Aumento rispetto al programma e temperatura massima (°C). */
+  raise_c: numLike.min(0.5).max(3).default(2),
+  max_c: numLike.min(15).max(23).default(21.5),
+  /** Finisce se per stop_min la casa consuma in media più della produzione, ma non prima di min_on_min. */
+  stop_min: numLike.positive().default(10),
+  min_on_min: numLike.min(0).default(30),
+  /** Messaggio Telegram all'inizio e alla fine. */
+  notify: z.boolean().default(true),
+});
+
 const fileSchema = z.object({
   timezone: z.string().default('Europe/Rome'),
   devices: z.array(deviceSchema).min(1),
@@ -184,6 +213,7 @@ const fileSchema = z.object({
       yield_includes_battery: z.boolean().default(false),
     })
     .prefault({}),
+  surplus: surplusSchema.prefault({}),
   alerts: alertsSchema.prefault({}),
 });
 
@@ -195,7 +225,9 @@ export type ShellyRelayDeviceConfig = z.infer<typeof shellyRelayDevice>;
 export type VimarThermostatDeviceConfig = z.infer<typeof vimarThermostatDevice>;
 export type ToscanaDeviceConfig = z.infer<typeof toscanaDevice>;
 export type InternetDeviceConfig = z.infer<typeof internetDevice>;
+export type LgTvDeviceConfig = z.infer<typeof lgTvDevice>;
 export type DeviceConfig = z.infer<typeof deviceSchema>;
+export type SurplusConfig = z.infer<typeof surplusSchema>;
 export type AlertsConfig = z.infer<typeof alertsSchema>;
 export type FileConfig = z.infer<typeof fileSchema>;
 

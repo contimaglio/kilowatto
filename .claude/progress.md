@@ -197,7 +197,22 @@ Termostati Vimar (probabile 02912) su 192.168.77.100 e .105; nessun accesso loca
 - [ ] Shelly H&T ora su 192.168.77.92 (non più .107): prenotare l'IP e correggere README.md e specs.md
 - [x] Prova di lettura con l'account dell'utente: riuscita per entrambi (script poi rimosso, sostituito dal driver)
 - [x] Driver vimar-thermostat (account, sessione, letture, comando a tempo), API, vista Clima, test, documentazione
-- [ ] Primo comando reale dalla vista Clima (finora provato solo con un termostato finto)
-- [ ] Sul Pi: VIMAR_EMAIL e VIMAR_PASSWORD nel .env, git pull, up -d --build
-- [ ] Logica del surplus: parametri da confermare con l'utente
+- [x] Primo comando reale dalla vista Clima: funziona (confermato dall'utente)
+- [x] Sul Pi: VIMAR_EMAIL e VIMAR_PASSWORD nel .env, git pull, up -d --build
+- [x] Logica del surplus (app/src/control/surplus.ts), con i valori scelti dall'utente
 - [x] Vista Ora: temperature dei due piani nel riquadro Ambiente (gruppo "Piani")
+- [ ] Surplus: deploy sul Pi e verifica alla prima giornata di sole
+
+## TV LG in kilowatto: acceso/spento e ore al giorno (2027-01-01)
+TV 50NANO756PR (webOS 6), trovata su 192.168.77.111 (MAC 24:e8:53:b1:2e:0e); WebSocket aperto su 3000 e 3001.
+- [x] Driver `lg-webos` (stato ogni 30 s), config, comando `tv-pair`, test
+- [x] Vista Ora: riquadro TV con ore al giorno; eventi esclusi dalla vista Impianto
+- [x] README, specs, decisions, .env.example
+- [x] Typecheck, test, svelte-check, build, verifica visiva (dati finti)
+- [x] Abbinamento con la TV vera (chiave consegnata all'utente, da mettere nel .env del Pi)
+  - 1° tentativo (2027-01-01, su .111): abbinamento riuscito, ma getPowerState risponde `401 insufficient permissions` con il solo READ_POWER_STATE. aiowebostv (Home Assistant) chiede un elenco molto più ampio, comandi compresi. 
+  - 2° abbinamento con i soli READ_* (autorizzato dall'utente): ancora 401, ma getForegroundAppInfo funziona a TV accesa; driver, test e documentazione aggiornati
+  - [x] TV spenta: non risponde su nessun indirizzo (due letture a 30 s) = "Spenta"
+- [x] Router: IP fisso per la TV: 192.168.77.97 (prenotato dall'utente; prima .111)
+- [x] Commit e push (insieme al surplus)
+- [ ] Sul Pi: TV sul .97, LG_TV_HOST e LG_TV_KEY in .env, git pull, up -d --build; controllare il riquadro TV

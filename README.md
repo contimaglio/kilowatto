@@ -6,6 +6,7 @@ Monitoraggio energetico di casa su Raspberry Pi 4. Legge i dati da:
 - Shelly H&T (camera);
 - Shelly 1PM (luce esterna, che si può accendere e spegnere dall'interfaccia);
 - termostati Vimar 02912 dei due piani, dal cloud Vimar View;
+- TV LG webOS (accesa o spenta, ore al giorno);
 - stazione meteo della Regione Toscana.
 
 I dati vengono salvati in TimescaleDB. Un'interfaccia web responsive mostra flussi, KPI, consumi, diagnostica dell'impianto e correlazioni col meteo, e gli alert arrivano su Telegram. Il backup giornaliero va sulla microSD, separata dall'SSD dei dati.
@@ -111,6 +112,7 @@ La prima build sul Pi richiede qualche minuto. Al primo avvio:
 | `REFOSS_HOST` | IP del Refoss EM06P |
 | `SHELLY_LIGHT_HOST` | IP dello Shelly 1PM della luce esterna |
 | `VIMAR_EMAIL`, `VIMAR_PASSWORD` | account dell'app View, per i termostati |
+| `LG_TV_HOST`, `LG_TV_KEY` | IP della TV LG e chiave di abbinamento (§3.6) |
 | `PGPASSWORD` | password del database: sceglila tu, prima del primo avvio |
 | `DATA_DIR` | cartella dei dati di PostgreSQL sull'host (vedi §6) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | alert; se vuoti, gli alert finiscono solo nel log |
@@ -158,6 +160,20 @@ Imposta `VIMAR_EMAIL` e `VIMAR_PASSWORD` in `.env` (password tra virgolette sing
 - Passano dal cloud Vimar con un'API non ufficiale: senza internet kilowatto non li vede, ma continuano a regolare da soli.
 - Nella vista **Clima** si può chiedere una temperatura a tempo; poi il termostato torna al programma. La durata si cambia dall'app View.
 - A ogni riavvio di kilowatto Vimar può inviare un'email di nuovo accesso.
+- **Surplus fotovoltaico:** con la batteria carica e un'immissione che dura, kilowatto alza di 2 °C la temperatura richiesta. Soglie e interruttore (`enabled`) sono in `devices.yaml`, sezione `surplus`. Per annullarlo fino al giorno dopo: "Torna al programma" nella vista Clima.
+
+### 3.6 TV LG (webOS)
+1. Prenota l'IP della TV nel DHCP e imposta `LG_TV_HOST` in `.env`, poi `docker compose up -d`.
+2. Con la TV accesa e il telecomando a portata di mano:
+   ```sh
+   docker compose exec app node dist/index.js tv-pair
+   ```
+   Accetta la richiesta sullo schermo entro 60 secondi.
+3. Copia la riga `LG_TV_KEY=...` in `.env` e ripeti `docker compose up -d`.
+
+- kilowatto salva solo se la TV è accesa o spenta. Per capirlo chiede se c'è un'app in primo piano e ne scarta subito il nome.
+- La chiave permette solo letture, non comandi, ma può leggere anche app e canale in uso: trattala come una password.
+- Una TV spenta e una scollegata dalla rete non si distinguono: entrambe risultano "Spenta".
 
 ---
 

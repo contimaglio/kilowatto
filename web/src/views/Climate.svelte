@@ -1,11 +1,12 @@
 <script lang="ts">
   import Chart from '../components/Chart.svelte';
   import ScatterChart from '../components/ScatterChart.svelte';
+  import Icon from '../components/Icon.svelte';
   import ThermostatCard from '../components/ThermostatCard.svelte';
   import { api } from '../lib/api';
   import { align } from '../lib/chart';
   import { app, findKey, floors } from '../lib/live.svelte';
-  import { fmtDateTime, fmtDay, isoDate, shiftDate } from '../lib/format';
+  import { fmtDateTime, fmtDay, fmtPower, fmtTime, isoDate, shiftDate } from '../lib/format';
 
   const RANGES = [
     { id: '24h', label: '24 ore', ms: 86_400_000 },
@@ -19,6 +20,20 @@
   let hdd = $state<Array<{ x: number; y: number; label: string }>>([]);
 
   const floorList = $derived(floors());
+
+  const surplus = $derived(
+    app.live?.info.surplus as
+      | { since: number | null; thermostats: string[]; startExportW: number; startMin: number; startSocPct: number }
+      | undefined,
+  );
+  const surplusText = $derived.by(() => {
+    if (!surplus) return null;
+    if (surplus.since === null) {
+      return `In attesa: parte con la batteria almeno al ${surplus.startSocPct} % e più di ${fmtPower(surplus.startExportW)} immessi in rete per ${surplus.startMin} minuti.`;
+    }
+    const names = floorList.filter((f) => surplus.thermostats.includes(f.code)).map((f) => f.name);
+    return `Attivo dalle ${fmtTime(surplus.since)}: temperatura alzata (${names.join(', ')}).`;
+  });
 
   const keys = $derived({
     inT: findKey('shelly-gen1-ht', 'temperature'),
@@ -88,6 +103,9 @@
     {/each}
   </div>
 {/if}
+{#if surplusText}
+  <p class="card surplus small"><Icon name="sun" size={18} /><span><strong>Surplus fotovoltaico.</strong> {surplusText}</span></p>
+{/if}
 
 <div class="grid two">
   <Chart
@@ -156,5 +174,12 @@
 <style>
   .floors {
     margin-bottom: 12px;
+  }
+  .surplus {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    padding: 12px 16px;
   }
 </style>

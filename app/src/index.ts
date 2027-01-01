@@ -3,6 +3,7 @@
  *
  * Uso:
  *   node dist/index.js          avvia il servizio
+ *   node dist/index.js tv-pair  abbina la TV LG e mostra la chiave per .env
  *   node dist/index.js backup   esegue subito un backup ed esce (utile per provarlo)
  */
 import { Cron } from 'croner';
@@ -22,7 +23,10 @@ import { VimarAccount } from './drivers/vimar/account.js';
 import { VimarThermostatDriver } from './drivers/vimar/thermostat.js';
 import { ToscanaDriver } from './drivers/toscana/driver.js';
 import { InternetDriver } from './drivers/internet/driver.js';
+import { LgTvDriver } from './drivers/lg/driver.js';
+import { pair } from './drivers/lg/webos.js';
 import { DerivedService } from './compute/derived-service.js';
+import { SurplusService } from './control/surplus.js';
 import { metricKey } from './metrics.js';
 import { TelegramNotifier } from './alerts/telegram.js';
 import { AlertEngine } from './alerts/engine.js';
@@ -41,6 +45,15 @@ async function main(): Promise<void> {
     const res = await new TelegramNotifier(cfg.env.TELEGRAM_BOT_TOKEN, cfg.env.TELEGRAM_CHAT_ID).test();
     process.stdout.write((res.ok ? 'notifica inviata' : `invio fallito: ${res.error}`) + '\n');
     process.exit(res.ok ? 0 : 1);
+  }
+
+  // --- Comando "tv-pair": abbina la TV LG (da accettare con il telecomando) ed esce ---
+  if (process.argv[2] === 'tv-pair') {
+    const host = process.argv[3] ?? cfg.devices.find((d) => d.driver === 'lg-webos')?.host;
+    if (!host) throw new Error('indirizzo della TV mancante: impostare LG_TV_HOST in .env');
+    process.stdout.write('Accetta la richiesta sullo schermo della TV entro 60 secondi...\n');
+    process.stdout.write(`Abbinata. Aggiungi in .env:\nLG_TV_KEY=${await pair(host)}\n`);
+    process.exit(0);
   }
 
   const pool = createPool();
@@ -117,11 +130,19 @@ async function main(): Promise<void> {
       case 'internet-dns':
         drivers.push(new InternetDriver(d, store, cfg.alerts));
         break;
+      case 'lg-webos':
+        drivers.push(new LgTvDriver(d, store));
+        break;
     }
   }
   const derived = new DerivedService(store, inverterCode ? metricKey(inverterCode, 'house_power') : null, submeterKeys);
 
-  await registry.sync(pool, [...drivers.map((d) => d.registration()), derived.registration()]);
+  const surplus =
+    cfg.surplus.enabled && inverterCode && thermostats.length
+      ? new SurplusService(cfg.surplus, store, inverterCode, thermostats, cfg.timezone, notifier)
+      : null;
+
+  await registry.sync(pool, [...drivers.map((d) => d.registration()), derived.registration(), ...(surplus ? [surplus.registration()] : [])]);
   await store.seedFromDb(pool);
 
   // --- Alert e backup ---
@@ -168,6 +189,7 @@ async function main(): Promise<void> {
   // --- Avvio acquisizione e scrittura a blocchi ---
   for (const d of drivers) d.start();
   derived.start();
+  surplus?.start();
   const flushTimer = setInterval(() => void store.flush(pool), cfg.env.FLUSH_INTERVAL_SEC * 1000);
 
   // --- Notifica di avvio (rivela blackout e crash): in background, ripete finché la rete torna ---
@@ -191,6 +213,7 @@ async function main(): Promise<void> {
     startupAbort.abort();
     backupCron?.stop();
     derived.stop();
+    surplus?.stop();
     alerts.stop();
     await Promise.allSettled(drivers.map((d) => d.stop()));
     closeStreams();

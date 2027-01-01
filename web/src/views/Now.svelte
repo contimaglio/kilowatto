@@ -5,6 +5,7 @@
   import Gauge from '../components/Gauge.svelte';
   import FlowDiagram, { type NodeId } from '../components/FlowDiagram.svelte';
   import RelaySwitch from '../components/RelaySwitch.svelte';
+  import TvCard from '../components/TvCard.svelte';
   import StatTile from '../components/StatTile.svelte';
   import { api, type KpiResponse } from '../lib/api';
   import { loadColor, loadIcon } from '../lib/loads';
@@ -40,6 +41,7 @@
   );
 
   const relays = $derived((app.meta?.devices ?? []).filter((d) => d.driver === 'shelly-gen1-relay'));
+  const tvs = $derived((app.meta?.devices ?? []).filter((d) => d.driver === 'lg-webos'));
 
   let kpi = $state<KpiResponse | null>(null);
   let rainToday = $state<number | null>(null);
@@ -152,6 +154,9 @@
     </div>
     {#each relays as r (r.code)}
       <RelaySwitch code={r.code} name={r.name} />
+    {/each}
+    {#each tvs as d (d.code)}
+      <TvCard code={d.code} name={d.name} />
     {/each}
   </div>
 
