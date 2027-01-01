@@ -159,7 +159,7 @@ Non si acquisiscono:
 - API **non ufficiale**, ricavata da [ha-vimar-view](https://github.com/ivhazu/ha-vimar-view) (MIT): login OAuth2, poi un WebSocket per termostato. Può cambiare senza preavviso: il driver `vimar-thermostat` è isolato e, senza credenziali, non blocca l'avvio.
 - Lettura ogni 60 s più le notifiche dei cambi. Metriche: `temperature`, `setpoint` (°C), `mode` e `demand` (stati: il termostato chiede caldo, freddo o niente).
 - Un solo login per account all'avvio, poi refresh token (ogni login può generare un'email di Vimar). Credenziali rifiutate: nuovo tentativo dopo un'ora.
-- Comando dalla vista Clima, **solo a tempo** (modalità "Timed manual", durata impostata sul termostato): alla scadenza il termostato torna da solo al programma, anche con il Pi fermo. Limiti: 15–23 °C in riscaldamento, 23–30 °C in raffrescamento.
+- Le due temperature si vedono nelle viste Ora (riquadro Ambiente) e Clima. Comando dalla vista Clima, **solo a tempo** (modalità "Timed manual", durata impostata sul termostato): alla scadenza il termostato torna da solo al programma, anche con il Pi fermo. Limiti: 15–23 °C in riscaldamento, 23–30 °C in raffrescamento.
 - Se il termostato è spento, in assenza, in riduzione o in manuale il comando viene rifiutato: sono scelte dell'utente.
 
 ### 3.4 Regione Toscana (stazione TOS11000045)

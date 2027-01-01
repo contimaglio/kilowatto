@@ -1,11 +1,11 @@
 <script lang="ts">
   /**
-   * Riquadro "Ambiente" della vista Ora: camera (Shelly H&T) e stazione meteo (Regione Toscana).
+   * Riquadro "Ambiente" della vista Ora: camera (Shelly H&T), piani (termostati Vimar) e stazione meteo (Regione Toscana).
    * I valori più vecchi di 3 ore vengono mostrati come mancanti.
    */
   import Icon, { type IconName } from './Icon.svelte';
   import { openDrill } from '../lib/drill.svelte';
-  import { app, findKey, lv } from '../lib/live.svelte';
+  import { app, findKey, floors, lv } from '../lib/live.svelte';
   import { ago, fmtNum, fmtTime, fmtValue } from '../lib/format';
 
   interface Props {
@@ -20,6 +20,7 @@
 
   const htDevice = $derived(app.meta?.devices.find((d) => d.driver === 'shelly-gen1-ht'));
   const meteoDevice = $derived(app.meta?.devices.find((d) => d.driver === 'toscana-cfr'));
+  const floorList = $derived(floors());
   const k = $derived({
     inT: findKey('shelly-gen1-ht', 'temperature'),
     inH: findKey('shelly-gen1-ht', 'humidity'),
@@ -62,6 +63,24 @@
           <Icon name="droplet" size={20} />
           <span class="value">{fmtValue(val(k.inH), '%')}</span>
         </button>
+      </div>
+    </div>
+  {/if}
+
+  {#if floorList.length}
+    <div class="group">
+      <div class="group-head">
+        <span class="badge-icon"><Icon name="house" size={18} /></span>
+        <h2>Piani</h2>
+        <span class="muted small when">{ago(time(floorList[0]?.key))}</span>
+      </div>
+      <div class="pair">
+        {#each floorList as f (f.code)}
+          <button type="button" class="reading floor" onclick={() => show(f.key, `Temperatura · ${f.name}`, 'thermometer', f.color)}>
+            <span class="small">{f.name}</span>
+            <span class="value">{fmtValue(val(f.key), '°C')}</span>
+          </button>
+        {/each}
       </div>
     </div>
   {/if}
@@ -183,6 +202,11 @@
     background: var(--wash);
     color: var(--ink-2);
     min-width: 0;
+  }
+  .floor {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
   }
   .value {
     font-size: 1.35rem;

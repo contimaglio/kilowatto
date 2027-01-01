@@ -51,3 +51,11 @@ export function findKey(driver: string, code: string): string | undefined {
   const dev = meta.devices.find((d) => d.driver === driver);
   return dev ? `${dev.code}.${code}` : undefined;
 }
+
+const FLOOR_COLORS = ['--c-load-1', '--c-load-3'];
+/** Termostati dei piani, con la chiave della temperatura e un colore uguale in tutte le viste. */
+export function floors(): Array<{ code: string; name: string; key: string; color: string }> {
+  return (app.meta?.devices ?? [])
+    .filter((d) => d.driver === 'vimar-thermostat')
+    .map((d, i) => ({ code: d.code, name: d.name, key: `${d.code}.temperature`, color: FLOOR_COLORS[i % FLOOR_COLORS.length]! }));
+}

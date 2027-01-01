@@ -200,3 +200,4 @@ Termostati Vimar (probabile 02912) su 192.168.77.100 e .105; nessun accesso loca
 - [ ] Primo comando reale dalla vista Clima (finora provato solo con un termostato finto)
 - [ ] Sul Pi: VIMAR_EMAIL e VIMAR_PASSWORD nel .env, git pull, up -d --build
 - [ ] Logica del surplus: parametri da confermare con l'utente
+- [x] Vista Ora: temperature dei due piani nel riquadro Ambiente (gruppo "Piani")

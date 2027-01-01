@@ -4,7 +4,7 @@
   import ThermostatCard from '../components/ThermostatCard.svelte';
   import { api } from '../lib/api';
   import { align } from '../lib/chart';
-  import { app, findKey } from '../lib/live.svelte';
+  import { app, findKey, floors } from '../lib/live.svelte';
   import { fmtDateTime, fmtDay, isoDate, shiftDate } from '../lib/format';
 
   const RANGES = [
@@ -18,12 +18,7 @@
   let v = $state<Record<string, (number | null)[]>>({});
   let hdd = $state<Array<{ x: number; y: number; label: string }>>([]);
 
-  const FLOOR_COLORS = ['--c-load-1', '--c-load-3'];
-  const floors = $derived(
-    (app.meta?.devices ?? [])
-      .filter((d) => d.driver === 'vimar-thermostat')
-      .map((d, i) => ({ ...d, key: `${d.code}.temperature`, color: FLOOR_COLORS[i % FLOOR_COLORS.length]! })),
-  );
+  const floorList = $derived(floors());
 
   const keys = $derived({
     inT: findKey('shelly-gen1-ht', 'temperature'),
@@ -41,7 +36,7 @@
     try {
       const ms = RANGES.find((x) => x.id === r)!.ms;
       const to = Date.now();
-      const list = [...Object.values(keys).filter((k): k is string => !!k), ...floors.map((f) => f.key)];
+      const list = [...Object.values(keys).filter((k): k is string => !!k), ...floorList.map((f) => f.key)];
       // 24 h: dati grezzi (H&T sparso → grafico a gradini); oltre: aggregati
       const res = await api.series(list, to - ms, to, r === '24h' ? 'raw' : r === '7d' ? '1h' : '1h');
       const al = align(res.series);
@@ -86,9 +81,9 @@
   {/each}
 </div>
 
-{#if floors.length}
+{#if floorList.length}
   <div class="grid two floors">
-    {#each floors as f (f.code)}
+    {#each floorList as f (f.code)}
       <ThermostatCard code={f.code} name={f.name} color={f.color} />
     {/each}
   </div>
@@ -103,7 +98,7 @@
     xFormat={fmtDateTime}
     series={[
       { label: 'Camera da letto', color: '--c-house', values: col(keys.inT), step: sparse },
-      ...floors.map((f) => ({ label: f.name, color: f.color, values: col(f.key) })),
+      ...floorList.map((f) => ({ label: f.name, color: f.color, values: col(f.key) })),
       { label: 'Esterno', color: '--c-grid', values: col(keys.outT) },
     ]}
   />
