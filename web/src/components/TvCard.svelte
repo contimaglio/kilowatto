@@ -51,6 +51,8 @@
   const series = $derived(
     appSeries(apps, days.map((d) => d.hours), DAYS, now).map((s, i) => ({ ...s, color: s.label === 'Altro' ? '--axis' : SERIES_COLORS[i]! })),
   );
+  /** Con poche ore l'asse è in minuti. */
+  const inMinutes = $derived(Math.max(0, ...days.map((d) => d.hours)) < 1.5);
   const current = $derived(on ? lv(`${code}.app`)?.label : undefined);
   const text = $derived.by(() => {
     if (on === null) return problem ? `Non letta: ${problem}` : 'In attesa della prima lettura';
@@ -73,12 +75,12 @@
       <button type="button" class="btn small" onclick={() => dialog?.close()}>Chiudi</button>
     </div>
     <BarChart
-      title="Ore di accensione"
-      subtitle={`Ultimi ${DAYS} giorni, per app`}
+      title={inMinutes ? 'Minuti di accensione' : 'Ore di accensione'}
+      subtitle={`Ultimi ${DAYS} giorni, ${series.length === 1 ? `solo ${series[0]!.label}` : 'per app'}`}
       categories={days.map((d) => ({ t: d.t, label: fmtDay(d.t), long: fmtDate(d.t) }))}
-      {series}
+      series={inMinutes ? series.map((s) => ({ ...s, values: s.values.map((h) => h * 60) })) : series}
       mode="stacked"
-      unit="h"
+      unit={inMinutes ? 'min' : 'h'}
       loading={periods === null}
     />
     <section class="card">

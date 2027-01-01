@@ -221,3 +221,6 @@ Formato: decisione, poi motivazione.
 - Storico limitato a 30 giorni (`app_history_days`): è un registro di abitudini e serve solo per le ore per app. I dump dei backup lo contengono finché non vengono ruotati.
 - L'evento si salva solo se cambia il valore numerico, quindi ogni app ha un hash del suo id; l'etichetta è l'id grezzo e il nome leggibile sta nell'interfaccia, così si può correggere senza toccare i dati.
 - Limite di /api/events da 500 a 5000: i cambi di app sono frequenti e avrebbero spinto fuori gli eventi dell'inverter nella vista Impianto, che filtra dopo la lettura (e ne mostra al massimo 500).
+
+## Eventi recenti nell'API (2027-01-01)
+- `/api/events` unisce il buffer al DB, come già fanno le serie: prima un cambio di stato compariva solo al flush (5 min). Vale anche per le viste Impianto e Internet. Il flush non cambia (usura del disco).

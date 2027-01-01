@@ -201,7 +201,8 @@ Termostati Vimar (probabile 02912) su 192.168.77.100 e .105; nessun accesso loca
 - [x] Sul Pi: VIMAR_EMAIL e VIMAR_PASSWORD nel .env, git pull, up -d --build
 - [x] Logica del surplus (app/src/control/surplus.ts), con i valori scelti dall'utente
 - [x] Vista Ora: temperature dei due piani nel riquadro Ambiente (gruppo "Piani")
-- [ ] Surplus: deploy sul Pi e verifica alla prima giornata di sole
+- [x] Surplus: deploy sul Pi (con l'aggiornamento della TV)
+- [ ] Surplus: verifica alla prima giornata di sole
 
 ## TV LG in kilowatto: acceso/spento e ore al giorno (2027-01-01)
 TV 50NANO756PR (webOS 6), trovata su 192.168.77.111 (MAC 24:e8:53:b1:2e:0e); WebSocket aperto su 3000 e 3001.
@@ -215,7 +216,7 @@ TV 50NANO756PR (webOS 6), trovata su 192.168.77.111 (MAC 24:e8:53:b1:2e:0e); Web
   - [x] TV spenta: non risponde su nessun indirizzo (due letture a 30 s) = "Spenta"
 - [x] Router: IP fisso per la TV: 192.168.77.97 (prenotato dall'utente; prima .111)
 - [x] Commit e push (insieme al surplus)
-- [ ] Sul Pi: TV sul .97, LG_TV_HOST e LG_TV_KEY in .env, git pull, up -d --build; controllare il riquadro TV
+- [x] Sul Pi: TV sul .97, .env, aggiornamento; riquadro TV funzionante (confermato dall'utente, 2027-01-01)
 
 ## App attiva sulla TV, con storico (2027-01-01)
 Scelta dell'utente: app con storico (ore per app), cancellazione automatica dopo 30 giorni.
@@ -225,4 +226,11 @@ Scelta dell'utente: app con storico (ore per app), cancellazione automatica dopo
 - [x] README, specs, decisions
 - [x] Controlli, verifica visiva (dati finti; la DELETE non è provata su un DB vero), lettura sulla TV vera
 - [x] Commit e push
-- [ ] Sul Pi: git pull, up -d --build; controllare app in uso e, dopo 30 giorni, la cancellazione
+- [x] Sul Pi: aggiornato, riquadro TV funzionante (confermato dall'utente)
+- [ ] Dal 2027-02-01: controllare che gli eventi `app` oltre i 30 giorni vengano cancellati
+
+## Finestra TV: barra grigia e asse (2027-01-01)
+- [x] `/api/events` comprende gli eventi non ancora scritti sul DB (prima: fino a 5 min di ritardo, tempo attribuito ad "Altro"), test
+- [x] Asse in minuti sotto 1,5 h; nome dell'app nel sottotitolo se è una sola
+- [x] Commit e push
+- [ ] Sul Pi: git pull, up -d --build; controllare che la barra di oggi mostri l'app

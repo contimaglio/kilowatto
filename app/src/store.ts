@@ -26,7 +26,7 @@ interface Row {
   v: number;
 }
 
-interface EventRow extends Row {
+export interface EventRow extends Row {
   label: string | null;
 }
 
@@ -55,6 +55,7 @@ export class Store extends EventEmitter<{ sample: [SampleEvent] }> {
   private upserts: Row[] = [];
   private events: EventRow[] = [];
   private inflight: Row[] = [];
+  private inflightEvents: EventRow[] = [];
   private flushing = false;
   private clockWarned = false;
   lastFlushAt: number | null = null;
@@ -171,6 +172,11 @@ export class Store extends EventEmitter<{ sample: [SampleEvent] }> {
     return out.sort((a, b) => a.t - b.t);
   }
 
+  /** Eventi non ancora scritti sul DB; senza `metricId`, di tutte le metriche. */
+  pendingEvents(metricId: number | null, from: number, to: number): EventRow[] {
+    return [...this.inflightEvents, ...this.events].filter((e) => (metricId === null || e.metricId === metricId) && e.t >= from && e.t <= to);
+  }
+
   pendingCount(): number {
     return this.rows.length + this.upserts.length + this.events.length;
   }
@@ -186,6 +192,7 @@ export class Store extends EventEmitter<{ sample: [SampleEvent] }> {
     this.upserts = [];
     this.events = [];
     this.inflight = [...rows, ...upserts];
+    this.inflightEvents = events;
     try {
       if (rows.length) await insertRows(pool, rows, false);
       if (upserts.length) await insertRows(pool, upserts, true);
@@ -205,6 +212,7 @@ export class Store extends EventEmitter<{ sample: [SampleEvent] }> {
       this.events = [...events, ...this.events];
     } finally {
       this.inflight = [];
+      this.inflightEvents = [];
       this.flushing = false;
     }
   }

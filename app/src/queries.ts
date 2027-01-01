@@ -146,7 +146,7 @@ export class QueryService {
     }
   }
 
-  /** Ultimi 5000 eventi del periodo; con `key` solo quelli di una metrica. */
+  /** Ultimi 5000 eventi del periodo, compresi quelli non ancora scritti sul DB; con `key` solo quelli di una metrica. */
   async events(from: number, to: number, key?: string): Promise<Array<{ t: number; key: string; name: string; value: number; label: string | null }>> {
     const metricId = key === undefined ? null : this.registry.get(key)?.id;
     if (metricId === undefined) return [];
@@ -156,9 +156,14 @@ export class QueryService {
        ORDER BY time DESC LIMIT 5000`,
       [new Date(from), new Date(to), metricId],
     );
+    // Un evento può comparire in entrambi se il flush finisce durante la lettura.
+    const rows = new Map(res.rows.map((r) => [`${r.metric_id}:${r.t.getTime()}`, r]));
+    for (const e of this.store.pendingEvents(metricId, from, to)) {
+      rows.set(`${e.metricId}:${e.t}`, { t: new Date(e.t), metric_id: e.metricId, value: e.v, label: e.label });
+    }
     // Eventi di metriche non più acquisite (es. le impostazioni della batteria lette per qualche
     // giorno ogni minuto): restano nel DB ma non si mostrano.
-    return res.rows.flatMap((r) => {
+    return [...rows.values()].sort((a, b) => b.t.getTime() - a.t.getTime()).flatMap((r) => {
       const m = this.registry.byMetricId(r.metric_id);
       return m ? [{ t: r.t.getTime(), key: m.key, name: m.def.name, value: r.value, label: r.label }] : [];
     });
