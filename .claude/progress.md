@@ -186,4 +186,17 @@ Motivo: "End-of-discharge SOC" passa da 5% a 0% senza che l'utente lo cambi (dal
 - [ ] Dal 2026-12-31: verificare che siano spariti i buchi ogni 4 h di inverter e Shelly EM (previsti alle 14:52 e 18:53 del 30/12, poi ogni 4 h)
 - [x] Backup spostato sulla microSD (`backup/`, con .env); tolti rclone e Google Drive
 - [x] Commit e push
-- [ ] Sul Pi: git pull, up --build, backup manuale di prova
+- [x] Sul Pi: aggiornato, backup manuale riuscito il 2026-12-30 (dump 13 MB, su mmcblk0p2; dati su sda1)
+- [ ] 2026-12-31: verificare il backup automatico delle 03:30
+- [ ] Prova di ripristino su un PC con Docker
+
+## Clima: temperature dei due piani e comando della pompa di calore (richiesta del 2027-01-01)
+Termostati Vimar (probabile 02912) su 192.168.77.100 e .105; nessun accesso locale (vedi decisions.md).
+- [x] Verifica in rete e manuale del 02912
+- [x] ~~Sensori e relè in parallelo~~ (sostituiti dal cloud)
+- [ ] Shelly H&T ora su 192.168.77.92 (non più .107): prenotare l'IP e correggere README.md e specs.md
+- [x] Prova di lettura con l'account dell'utente: riuscita per entrambi (script poi rimosso, sostituito dal driver)
+- [x] Driver vimar-thermostat (account, sessione, letture, comando a tempo), API, vista Clima, test, documentazione
+- [ ] Primo comando reale dalla vista Clima (finora provato solo con un termostato finto)
+- [ ] Sul Pi: VIMAR_EMAIL e VIMAR_PASSWORD nel .env, git pull, up -d --build
+- [ ] Logica del surplus: parametri da confermare con l'utente

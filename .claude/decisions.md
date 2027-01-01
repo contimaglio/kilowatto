@@ -191,3 +191,13 @@ Formato: decisione, poi motivazione.
 - `.env` incluso nell'archivio della configurazione, su richiesta dell'utente: file con permessi 0600.
 - File `.part` rinominato solo alla fine: un backup interrotto non sostituisce quello buono dello stesso giorno.
 - Limite noto: i dischi stanno nello stesso Pi. Consigliata una copia manuale ogni tanto sul PC.
+
+## Termostati Vimar: niente accesso locale (2027-01-01)
+- 192.168.77.100 e .105: rispondono al ping, nessuna porta aperta tra le 2.520 provate (scansione non completa), nessun annuncio mDNS/SSDP/Tuya in 20 s. Comandabili solo da app View e assistenti vocali.
+- Manuale 02912: uscita a relè a contatto pulito NO-C, 5(2) A 240 V; l'ingresso digitale (120–240 V) genera solo un allarme e non agisce sul relè, quindi non serve per il comando.
+- Proposta, non ancora confermata dall'utente: sensori di temperatura propri e relè a contatto pulito in parallelo al NO-C. kilowatto può solo aggiungere una richiesta, mai bloccare quella del termostato.
+- **Strada scelta dall'utente: cloud Vimar** (2027-01-01), non i relè. Base: protocollo di github.com/ivhazu/ha-vimar-view (MIT), che dichiara il 02912 senza gateway; API non ufficiale, può cambiare. Il portale View Vimar riguarda la videocitofonia, non i termostati. IFTTT scartato: letture ogni 5-60 min secondo il piano.
+- **Comando solo "a tempo" (Timed manual):** scade da solo, quindi un Pi fermo non lascia la casa a una temperatura sbagliata. kilowatto non cambia la durata (TimedManual: 120 min piano terra, 60 primo): è un'impostazione dell'utente.
+- Rifiutati i comandi se il termostato non è in Programma o già a tempo. Limiti 15-23 °C (caldo) e 23-30 °C (freddo), più stretti di quelli Vimar.
+- Refresh token solo in memoria: un login (e forse un'email) a ogni riavvio, ma nessun segreto in più su disco.
+- Offline dopo 60 min, non 10: dipende da internet, per cui l'utente non vuole avvisi.

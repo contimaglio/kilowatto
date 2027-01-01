@@ -87,6 +87,21 @@ const shellyRelayDevice = z.object({
   timeout_ms: intLike.default(5000),
 });
 
+/** Termostato Wi-Fi Vimar 02912, letto e comandato dal cloud Vimar View (API non ufficiale). */
+const vimarThermostatDevice = z.object({
+  code: z.string().min(1),
+  driver: z.literal('vimar-thermostat'),
+  name: z.string(),
+  /** Nome del termostato nell'app View. */
+  thermostat: z.string().min(1),
+  /** Account MyVimar. Vuoti = termostato non letto, senza bloccare l'avvio. */
+  email: z.string().default(''),
+  password: z.coerce.string().default(''),
+  interval_sec: intLike.min(30).default(60),
+  /** Più lungo degli altri: dipende da internet e dal cloud, un'interruzione breve non è un guasto. */
+  offline_min: numLike.positive().default(60),
+});
+
 const toscanaDevice = z.object({
   code: z.string().min(1),
   driver: z.literal('toscana-cfr'),
@@ -112,7 +127,7 @@ const internetDevice = z.object({
   query: z.string().regex(/^[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/i).default('dns.google'),
 });
 
-const deviceSchema = z.discriminatedUnion('driver', [huaweiDevice, shellyEmDevice, refossEm06pDevice, shellyHtDevice, shellyRelayDevice, toscanaDevice, internetDevice]);
+const deviceSchema = z.discriminatedUnion('driver', [huaweiDevice, shellyEmDevice, refossEm06pDevice, shellyHtDevice, shellyRelayDevice, vimarThermostatDevice, toscanaDevice, internetDevice]);
 
 const DEFAULT_NORMAL_STATES = [
   0x0000, 0x0001, 0x0002, 0x0003, 0x0100, 0x0200, 0x0201, 0x0202, 0x0401, 0x0402, 0x0403, 0x0404, 0x0405,
@@ -177,6 +192,7 @@ export type ShellyEmDeviceConfig = z.infer<typeof shellyEmDevice>;
 export type RefossEm06pDeviceConfig = z.infer<typeof refossEm06pDevice>;
 export type ShellyHtDeviceConfig = z.infer<typeof shellyHtDevice>;
 export type ShellyRelayDeviceConfig = z.infer<typeof shellyRelayDevice>;
+export type VimarThermostatDeviceConfig = z.infer<typeof vimarThermostatDevice>;
 export type ToscanaDeviceConfig = z.infer<typeof toscanaDevice>;
 export type InternetDeviceConfig = z.infer<typeof internetDevice>;
 export type DeviceConfig = z.infer<typeof deviceSchema>;

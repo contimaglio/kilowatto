@@ -72,6 +72,22 @@ devices:
     name: Luce esterna
     host: ${SHELLY_LIGHT_HOST}
 
+  # Termostati Vimar 02912, dal cloud Vimar View (nessun accesso locale). `thermostat` = nome nell'app View.
+  # Il programma resta sul termostato: kilowatto lo scavalca solo a tempo, dalla vista Clima.
+  - code: thermo_ground
+    driver: vimar-thermostat
+    name: Piano terra
+    thermostat: piano terra
+    email: ${VIMAR_EMAIL:-}
+    password: ${VIMAR_PASSWORD:-}
+
+  - code: thermo_first
+    driver: vimar-thermostat
+    name: Piano primo
+    thermostat: piano primo
+    email: ${VIMAR_EMAIL:-}
+    password: ${VIMAR_PASSWORD:-}
+
   - code: meteo
     driver: toscana-cfr
     name: Stazione meteo TOS11000045

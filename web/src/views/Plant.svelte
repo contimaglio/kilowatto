@@ -27,9 +27,10 @@
       const al = align(res.series);
       x = al.x;
       v = Object.fromEntries(res.series.map((s, i) => [s.key.split('.')[1]!, al.values[i]!]));
-      // Non riguardano l'impianto: interruzioni di internet (hanno la loro vista) e luce esterna.
+      // Non riguardano l'impianto: interruzioni di internet (hanno la loro vista), luce esterna e termostati.
       const skip = [findKey('internet-dns', 'line_status'), findKey('shelly-gen1-relay', 'output')];
-      events = (await api.events(from - 30 * 86_400_000, Date.now())).filter((e) => !skip.includes(e.key));
+      const thermostats = app.meta.devices.filter((d) => d.driver === 'vimar-thermostat');
+      events = (await api.events(from - 30 * 86_400_000, Date.now())).filter((e) => !skip.includes(e.key) && !thermostats.some((d) => e.key.startsWith(`${d.code}.`)));
       await loadPerf(d);
     } finally {
       loading = false;

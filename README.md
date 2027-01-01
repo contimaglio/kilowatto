@@ -5,6 +5,7 @@ Monitoraggio energetico di casa su Raspberry Pi 4. Legge i dati da:
 - Shelly EM (lavatrice e asciugatrice, pompa di calore);
 - Shelly H&T (camera);
 - Shelly 1PM (luce esterna, che si può accendere e spegnere dall'interfaccia);
+- termostati Vimar 02912 dei due piani, dal cloud Vimar View;
 - stazione meteo della Regione Toscana.
 
 I dati vengono salvati in TimescaleDB. Un'interfaccia web responsive mostra flussi, KPI, consumi, diagnostica dell'impianto e correlazioni col meteo, e gli alert arrivano su Telegram. Il backup giornaliero va sulla microSD, separata dall'SSD dei dati.
@@ -109,6 +110,7 @@ La prima build sul Pi richiede qualche minuto. Al primo avvio:
 | `SHELLY_EM_HOST` | IP dello Shelly EM |
 | `REFOSS_HOST` | IP del Refoss EM06P |
 | `SHELLY_LIGHT_HOST` | IP dello Shelly 1PM della luce esterna |
+| `VIMAR_EMAIL`, `VIMAR_PASSWORD` | account dell'app View, per i termostati |
 | `PGPASSWORD` | password del database: sceglila tu, prima del primo avvio |
 | `DATA_DIR` | cartella dei dati di PostgreSQL sull'host (vedi §6) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | alert; se vuoti, gli alert finiscono solo nel log |
@@ -150,6 +152,12 @@ Basta che risponda su `http://<ip>/status`. Imposta `SHELLY_LIGHT_HOST` in `.env
 - L'interruttore è nella vista **Ora**. Lo può usare chiunque raggiunga l'interfaccia (LAN o Tailscale).
 - Gli orari si cambiano dall'app Shelly: kilowatto non li tocca. Un comando manuale vale fino alla regola successiva.
 - Lascia **disattivata** la password locale: il driver non la gestisce.
+
+### 3.5 Termostati Vimar
+Imposta `VIMAR_EMAIL` e `VIMAR_PASSWORD` in `.env` (password tra virgolette singole se contiene `#` o spazi). In `devices.yaml`, `thermostat` è il nome che il termostato ha nell'app View: se lo cambi lì, cambialo anche qui.
+- Passano dal cloud Vimar con un'API non ufficiale: senza internet kilowatto non li vede, ma continuano a regolare da soli.
+- Nella vista **Clima** si può chiedere una temperatura a tempo; poi il termostato torna al programma. La durata si cambia dall'app View.
+- A ogni riavvio di kilowatto Vimar può inviare un'email di nuovo accesso.
 
 ---
 

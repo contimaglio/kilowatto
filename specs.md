@@ -32,7 +32,7 @@ Altri misuratori si aggiungono con la sola configurazione (vedi §2 e §5).
   - token e chat id di Telegram;
   - percorso del volume dei dati.
 - `config/devices.yaml`: elenco dei dispositivi e delle metriche, con:
-  - id e tipo del driver (`huawei-modbus`, `shelly-gen1-em`, `shelly-gen1-ht`, `shelly-gen1-relay`, `toscana-cfr`, `internet-dns`);
+  - id e tipo del driver (`huawei-modbus`, `shelly-gen1-em`, `shelly-gen1-ht`, `shelly-gen1-relay`, `vimar-thermostat`, `toscana-cfr`, `internet-dns`);
   - indirizzo;
   - intervallo di polling;
   - mappatura dei canali (per esempio EM canale 0 = pompa di calore, canale 1 = lavatrice+asciugatrice);
@@ -148,10 +148,19 @@ Non si acquisiscono:
 ### 3.3b Luce esterna (Shelly 1PM)
 
 - Driver `shelly-gen1-relay`: `GET http://<ip>/status` ogni 10 s. Metriche: `output` (stato 0/1, un evento a ogni cambio) e `power` (W).
-- Comando manuale dalla vista Ora: `GET http://<ip>/relay/0?turn=on|off`. È l'unico dispositivo su cui kilowatto scrive.
+- Comando manuale dalla vista Ora: `GET http://<ip>/relay/0?turn=on|off`. Con i termostati (§3.3c) è l'unico dispositivo su cui kilowatto scrive.
 - Il programma resta sullo Shelly e kilowatto non lo modifica (al 2026-12-29: accensione al tramonto, spegnimento alle 22:30 e alle 02:00). Un comando manuale vale fino alla regola successiva o al prossimo uso dell'interruttore a muro.
 - Non è un sottocontatore: il circuito delle luci è già misurato dal Refoss (B1).
 - Password locale non gestita, come per gli altri dispositivi.
+
+### 3.3c Termostati Vimar (piano terra e piano primo)
+
+- Due termostati Wi-Fi 02912 (`STW` nel cloud), che chiamano la pompa di calore. **Nessun accesso locale:** si passa dal cloud Vimar View, con l'account MyVimar (`VIMAR_EMAIL`, `VIMAR_PASSWORD`).
+- API **non ufficiale**, ricavata da [ha-vimar-view](https://github.com/ivhazu/ha-vimar-view) (MIT): login OAuth2, poi un WebSocket per termostato. Può cambiare senza preavviso: il driver `vimar-thermostat` è isolato e, senza credenziali, non blocca l'avvio.
+- Lettura ogni 60 s più le notifiche dei cambi. Metriche: `temperature`, `setpoint` (°C), `mode` e `demand` (stati: il termostato chiede caldo, freddo o niente).
+- Un solo login per account all'avvio, poi refresh token (ogni login può generare un'email di Vimar). Credenziali rifiutate: nuovo tentativo dopo un'ora.
+- Comando dalla vista Clima, **solo a tempo** (modalità "Timed manual", durata impostata sul termostato): alla scadenza il termostato torna da solo al programma, anche con il Pi fermo. Limiti: 15–23 °C in riscaldamento, 23–30 °C in raffrescamento.
+- Se il termostato è spento, in assenza, in riduzione o in manuale il comando viene rifiutato: sono scelte dell'utente.
 
 ### 3.4 Regione Toscana (stazione TOS11000045)
 
@@ -464,6 +473,7 @@ Stato del sistema (in un angolo di ogni pagina): ultimo dato ricevuto da ogni di
 | GET | `/api/kpi?period=day\|month\|year&date=…` | KPI di un periodo |
 | GET | `/api/events?from=…&to=…[&metric=…]` | stati e allarmi (al massimo 500) |
 | POST | `/api/relay/<code>` con `{"on": true\|false}` | accende o spegne un relè; solo da LAN o Tailscale |
+| POST | `/api/thermostat/<code>` con `{"setpoint": 20.5}` o `{"resume": true}` | temperatura a tempo, o ritorno al programma; solo da LAN o Tailscale |
 | GET | `/api/health` | stato di collector, DB e backup (usato anche dall'healthcheck) |
 | GET | `/ingest/ht` | push dello Shelly H&T (§3.3) |
 
@@ -479,7 +489,7 @@ Bot Telegram con token e chat id in `.env`. Ogni regola ha soglia, isteresi e co
 | Allarme dell'inverter | un bit qualsiasi di 32008–32010 attivo | notifica quando compare e quando rientra |
 | Stato dell'inverter anomalo | 32089 fuori dall'elenco degli stati normali (configurabile, da definire in implementazione) | notifica quando cambia |
 | Stringhe sbilanciate | §4.2 | una notifica al giorno al massimo |
-| Dispositivo offline | inverter, Shelly EM, Refoss o Shelly 1PM senza dati per 10 min; H&T senza report per 30 min; Regione Toscana: 3 cicli consecutivi falliti | notifica alla caduta e al ritorno |
+| Dispositivo offline | inverter, Shelly EM, Refoss o Shelly 1PM senza dati per 10 min; H&T senza report per 30 min; termostati Vimar senza dati per 60 min; Regione Toscana: 3 cicli consecutivi falliti | notifica alla caduta e al ritorno |
 | Backup fallito | esito negativo del job | notifica |
 | Spazio disco | meno del 15 % libero | una notifica al giorno al massimo |
 | Tensione alta | media su 10 min della tensione all'inverter (32066) > 250 V | notifica all'ingresso e al rientro (sotto 248 V); la protezione 59.S1 della CEI 0-21 stacca l'inverter oltre 253 V di media su 10 min |

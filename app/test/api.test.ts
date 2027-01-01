@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { createServer, isPrivateIp, type ApiDeps } from '../src/api/server.js';
 import { ShellyHtDriver } from '../src/drivers/shelly/ht.js';
 import { ShellyRelayDriver } from '../src/drivers/shelly/relay.js';
+import { CommandRefused } from '../src/drivers/vimar/thermostat.js';
 import { parseFileConfig, type AppConfig } from '../src/config.js';
 import { QueryService } from '../src/queries.js';
 import { memoryRegistry } from './helpers.js';
@@ -25,7 +26,7 @@ afterEach(async () => {
   app = null;
 });
 
-async function setup(telegram?: ApiDeps['telegram'], relayFetcher: () => Promise<unknown> = async () => ({ ison: true })) {
+async function setup(telegram?: ApiDeps['telegram'], relayFetcher: () => Promise<unknown> = async () => ({ ison: true }), thermostats: unknown[] = []) {
   const file = parseFileConfig(`
 devices:
   - code: ht-camera
@@ -75,6 +76,7 @@ devices:
     drivers: [ht],
     htDrivers: [ht],
     relays: [new ShellyRelayDriver(relayCfg, store, file.alerts, relayFetcher)],
+    thermostats: thermostats as ApiDeps['thermostats'],
     inverterCode: null,
     backupStatus: () => null,
     activeAlerts: () => [],
@@ -132,6 +134,24 @@ describe('API', () => {
     const fail = await post({ on: false });
     expect(fail.statusCode).toBe(502);
     expect(fail.json().error).toBe('timeout');
+  });
+
+  it('comando del termostato: un solo ordine per volta, rifiuti ed errori distinti', async () => {
+    const setTimed = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new CommandRefused('spento')).mockRejectedValueOnce(new Error('cloud'));
+    const resumeProgram = vi.fn().mockResolvedValue(undefined);
+    const { app } = await setup(undefined, undefined, [{ code: 'ground', name: 'Piano terra', setTimed, resumeProgram }]);
+    const post = async (payload: object, code = 'ground', remoteAddress = '192.168.77.20') =>
+      (await app.inject({ method: 'POST', url: `/api/thermostat/${code}`, payload, remoteAddress })).statusCode;
+    expect(await post({ setpoint: 20 }, 'ground', '8.8.8.8')).toBe(403);
+    expect(await post({ setpoint: 20 }, 'altro')).toBe(404);
+    for (const bad of [{}, { setpoint: '20' }, { resume: false }, { setpoint: 20, resume: true }]) expect(await post(bad)).toBe(400);
+    expect(setTimed).not.toHaveBeenCalled();
+    expect(await post({ setpoint: 20.5 })).toBe(200);
+    expect(setTimed).toHaveBeenCalledWith(20.5);
+    expect(await post({ setpoint: 20.5 })).toBe(409);
+    expect(await post({ setpoint: 20.5 })).toBe(502);
+    expect(await post({ resume: true })).toBe(200);
+    expect(resumeProgram).toHaveBeenCalledTimes(1);
   });
 
   it('notifica Telegram di prova: solo da IP privato, al massimo una al minuto, esito esplicito', async () => {

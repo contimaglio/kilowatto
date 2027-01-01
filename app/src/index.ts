@@ -18,6 +18,8 @@ import { ShellyEmDriver } from './drivers/shelly/em.js';
 import { RefossEm06pDriver } from './drivers/refoss/em06p.js';
 import { ShellyHtDriver } from './drivers/shelly/ht.js';
 import { ShellyRelayDriver } from './drivers/shelly/relay.js';
+import { VimarAccount } from './drivers/vimar/account.js';
+import { VimarThermostatDriver } from './drivers/vimar/thermostat.js';
 import { ToscanaDriver } from './drivers/toscana/driver.js';
 import { InternetDriver } from './drivers/internet/driver.js';
 import { DerivedService } from './compute/derived-service.js';
@@ -64,6 +66,9 @@ async function main(): Promise<void> {
   const drivers: Driver[] = [];
   const htDrivers: ShellyHtDriver[] = [];
   const relays: ShellyRelayDriver[] = [];
+  const thermostats: VimarThermostatDriver[] = [];
+  /** Un solo accesso per account, condiviso tra i termostati. */
+  const vimarAccounts = new Map<string, VimarAccount>();
   const submeterKeys: string[] = [];
   let inverterCode: string | null = null;
   for (const d of cfg.devices) {
@@ -96,6 +101,14 @@ async function main(): Promise<void> {
         const relay = new ShellyRelayDriver(d, store, cfg.alerts);
         relays.push(relay);
         drivers.push(relay);
+        break;
+      }
+      case 'vimar-thermostat': {
+        const account = vimarAccounts.get(d.email) ?? new VimarAccount(d.email, d.password);
+        vimarAccounts.set(d.email, account);
+        const thermostat = new VimarThermostatDriver(d, store, cfg.alerts, account);
+        thermostats.push(thermostat);
+        drivers.push(thermostat);
         break;
       }
       case 'toscana-cfr':
@@ -143,6 +156,7 @@ async function main(): Promise<void> {
     drivers,
     htDrivers,
     relays,
+    thermostats,
     inverterCode,
     backupStatus: () => backup.lastStatus(),
     activeAlerts: () => alerts.active(),

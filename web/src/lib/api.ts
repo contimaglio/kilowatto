@@ -144,6 +144,8 @@ async function post<T>(url: string, data?: unknown): Promise<T> {
 export const api = {
   telegramTest: () => post<{ ok: true }>('/api/telegram/test'),
   setRelay: (code: string, on: boolean) => post<{ on: boolean; t: number }>(`/api/relay/${encodeURIComponent(code)}`, { on }),
+  setThermostat: (code: string, command: { setpoint: number } | { resume: true }) =>
+    post<Live>(`/api/thermostat/${encodeURIComponent(code)}`, command),
   meta: () => get<Meta>('/api/meta'),
   live: () => get<Live>('/api/live'),
   series: (metrics: string[], from: number, to: number, step = 'auto') =>

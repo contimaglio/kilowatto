@@ -1,6 +1,7 @@
 <script lang="ts">
   import Chart from '../components/Chart.svelte';
   import ScatterChart from '../components/ScatterChart.svelte';
+  import ThermostatCard from '../components/ThermostatCard.svelte';
   import { api } from '../lib/api';
   import { align } from '../lib/chart';
   import { app, findKey } from '../lib/live.svelte';
@@ -16,6 +17,13 @@
   let x = $state<number[]>([]);
   let v = $state<Record<string, (number | null)[]>>({});
   let hdd = $state<Array<{ x: number; y: number; label: string }>>([]);
+
+  const FLOOR_COLORS = ['--c-load-1', '--c-load-3'];
+  const floors = $derived(
+    (app.meta?.devices ?? [])
+      .filter((d) => d.driver === 'vimar-thermostat')
+      .map((d, i) => ({ ...d, key: `${d.code}.temperature`, color: FLOOR_COLORS[i % FLOOR_COLORS.length]! })),
+  );
 
   const keys = $derived({
     inT: findKey('shelly-gen1-ht', 'temperature'),
@@ -33,7 +41,7 @@
     try {
       const ms = RANGES.find((x) => x.id === r)!.ms;
       const to = Date.now();
-      const list = Object.values(keys).filter((k): k is string => !!k);
+      const list = [...Object.values(keys).filter((k): k is string => !!k), ...floors.map((f) => f.key)];
       // 24 h: dati grezzi (H&T sparso → grafico a gradini); oltre: aggregati
       const res = await api.series(list, to - ms, to, r === '24h' ? 'raw' : r === '7d' ? '1h' : '1h');
       const al = align(res.series);
@@ -78,6 +86,14 @@
   {/each}
 </div>
 
+{#if floors.length}
+  <div class="grid two floors">
+    {#each floors as f (f.code)}
+      <ThermostatCard code={f.code} name={f.name} color={f.color} />
+    {/each}
+  </div>
+{/if}
+
 <div class="grid two">
   <Chart
     title="Temperatura"
@@ -87,6 +103,7 @@
     xFormat={fmtDateTime}
     series={[
       { label: 'Camera da letto', color: '--c-house', values: col(keys.inT), step: sparse },
+      ...floors.map((f) => ({ label: f.name, color: f.color, values: col(f.key) })),
       { label: 'Esterno', color: '--c-grid', values: col(keys.outT) },
     ]}
   />
@@ -140,3 +157,9 @@
     series={[{ label: 'Velocità', color: '--c-battery', values: col(keys.wind) }]}
   />
 </div>
+
+<style>
+  .floors {
+    margin-bottom: 12px;
+  }
+</style>

@@ -11,6 +11,7 @@ import { computeFlows } from '../compute/derived.js';
 import { isOnline, type Driver } from '../drivers/types.js';
 import type { ShellyHtDriver } from '../drivers/shelly/ht.js';
 import type { ShellyRelayDriver } from '../drivers/shelly/relay.js';
+import { CommandRefused, type VimarThermostatDriver } from '../drivers/vimar/thermostat.js';
 import { createLogger } from '../logger.js';
 import { metricKey } from '../metrics.js';
 import { autoStep, type Period, type QueryService, type Step } from '../queries.js';
@@ -42,6 +43,8 @@ export interface ApiDeps {
   htDrivers: ShellyHtDriver[];
   /** Relè comandabili dall'interfaccia. */
   relays: ShellyRelayDriver[];
+  /** Termostati comandabili dall'interfaccia. */
+  thermostats: VimarThermostatDriver[];
   inverterCode: string | null;
   backupStatus: () => BackupStatus | null;
   activeAlerts: () => ActiveAlert[];
@@ -215,6 +218,26 @@ export async function createServer(deps: ApiDeps): Promise<{ app: FastifyInstanc
       return { on: await relay.turn(on), t: Date.now() };
     } catch (err) {
       log.warn(`comando a ${relay.name} fallito`, err);
+      return reply.status(502).send({ error: (err as Error).message });
+    }
+  });
+
+  // {"setpoint": 20.5} = temperatura a tempo; {"resume": true} = ritorno al programma. JSON come sopra.
+  app.post<{ Params: { code: string }; Body: { setpoint?: unknown; resume?: unknown } | null }>('/api/thermostat/:code', async (req, reply) => {
+    if (!isPrivateIp(req.ip)) return reply.status(403).send({ error: 'consentito solo da LAN o Tailscale' });
+    const thermostat = deps.thermostats.find((t) => t.code === req.params.code);
+    if (!thermostat) return reply.status(404).send({ error: 'termostato sconosciuto' });
+    const { setpoint, resume } = req.body ?? {};
+    if ((typeof setpoint === 'number') === (resume === true)) {
+      return reply.status(400).send({ error: 'corpo non valido: {"setpoint": °C} oppure {"resume": true}' });
+    }
+    try {
+      if (typeof setpoint === 'number') await thermostat.setTimed(setpoint);
+      else await thermostat.resumeProgram();
+      return buildLive(deps);
+    } catch (err) {
+      if (err instanceof CommandRefused) return reply.status(409).send({ error: err.message });
+      log.warn(`comando a ${thermostat.name} fallito`, err);
       return reply.status(502).send({ error: (err as Error).message });
     }
   });
